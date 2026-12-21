@@ -54,18 +54,16 @@ object RemoteConfig {
                 p.getString("etag", null)?.let { header("If-None-Match", it) }
             }.build()
             Core.http.newCall(req).execute().use { r ->
-                when {
-                    r.code == 304 -> Unit
-                    r.isSuccessful -> {
-                        val body = r.body?.string() ?: error("empty body")
-                        val parsed = JSONObject(body)
-                        p.edit().putString("body", body).putString("etag", r.header("ETag")).apply()
-                        values = parsed
-                        loaded = true
-                        revision++
-                    }
-                    else -> error("GET /v1/config -> HTTP ${r.code}")
+                if (r.code != 304) {
+                    if (!r.isSuccessful) error("GET /v1/config -> HTTP ${r.code}")
+                    val body = r.body?.string() ?: error("empty body")
+                    val parsed = JSONObject(body)
+                    p.edit().putString("body", body).putString("etag", r.header("ETag")).apply()
+                    values = parsed
+                    loaded = true
+                    revision++
                 }
+                Unit
             }
         }.onFailure { Log.w(TAG, "refresh failed: ${it.message}") }
     }

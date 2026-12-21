@@ -116,6 +116,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+      # The integration tests store pictures in MinIO (S3_ENDPOINT defaults to 127.0.0.1:9000, minioadmin/minioadmin).
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
+            quay.io/minio/minio server /data
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:9000/minio/health/ready; then echo "MinIO ready"; exit 0; fi
+            sleep 2
+          done
+          docker logs minio
+          exit 1
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend
