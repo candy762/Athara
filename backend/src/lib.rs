@@ -69,6 +69,8 @@ pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health))
         .nest("/v1/auth", routes::auth::router())
+        .merge(routes::assets::router())
+        .merge(routes::app_config::router())
         .merge(routes::me::router(max_photo_bytes))
         .merge(routes::partner::router(max_post_request_bytes))
         .merge(routes::showcase::router(max_photo_bytes))

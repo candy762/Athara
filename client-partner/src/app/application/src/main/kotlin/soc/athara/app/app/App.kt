@@ -13,6 +13,8 @@ import soc.athara.app.core.network.Core
 import soc.athara.app.core.network.CoreConfig
 import soc.athara.app.core.syncengine.SyncCoordinator
 import soc.athara.app.core.syncengine.SyncInstaller
+import soc.athara.app.modules.partner.assets.RemoteAssets
+import soc.athara.app.modules.partner.assets.RemoteConfig
 
 class App : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -39,6 +41,13 @@ class App : Application() {
 
         
         Authentication.init()
+
+        // Heavy files (fonts, map libraries/models) and UI config live on the backend, not in the APK.
+        // Fetched in the background; failures just keep whatever is cached.
+        scope.launch {
+            RemoteConfig.refresh(this@App)
+            RemoteAssets.sync(this@App)
+        }
 
         
         syncInstallers.forEach { it.install(this) }

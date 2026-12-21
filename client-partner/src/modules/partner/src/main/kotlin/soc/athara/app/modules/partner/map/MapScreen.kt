@@ -1154,7 +1154,7 @@ internal fun MapScreen(post: PostMode? = null) {
         }
 
         // ---- glTF model map (WebView: MapLibre GL JS + three.js), drawn over everything
-        if (showModels) {
+        if (showModels && soc.athara.app.modules.partner.assets.RemoteConfig.bool("map3d", "enabled", true)) {
             ModelMapScreen(hasLocation = hasLocation, onClose = {
                 loadCamera(context)?.let { map?.moveCamera(CameraUpdateFactory.newCameraPosition(it)) }
                 showModels = false

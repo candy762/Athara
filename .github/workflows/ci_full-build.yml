@@ -199,13 +199,6 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # The partner map page runs from local JS libraries; the build fails until they are fetched (needs internet).
-      - name: Fetch offline map libraries (client-partner)
-        working-directory: client-partner
-        run: |
-          chmod +x gradlew
-          ./gradlew :partner:fetchOfflineAssets
-
       # ---- Tests: both clients ----
       - name: Test client-personal
         working-directory: client-personal
@@ -247,6 +240,18 @@ jobs:
         with:
           name: apkD-partner-${{ steps.vars.outputs.commit_msg }}
           path: client-partner/src/app/application/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      # Small sideload build (arm64 only, R8 + resource shrinking): the one to install on the phone.
+      - name: Assemble Slim APK (client-partner)
+        working-directory: client-partner
+        run: ./gradlew assembleSlim
+
+      - name: Upload Slim APK (client-partner)
+        uses: actions/upload-artifact@v4
+        with:
+          name: apkSlim-partner-${{ steps.vars.outputs.commit_msg }}
+          path: client-partner/src/app/application/build/outputs/apk/slim/*.apk
           if-no-files-found: error
 
       - name: Archive Reports & Logs

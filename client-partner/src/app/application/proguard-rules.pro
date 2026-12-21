@@ -31,3 +31,9 @@
 -dontwarn retrofit2.**
 -dontwarn okhttp3.**
 -dontwarn okio.**
+
+
+# WebView <-> Kotlin bridge: JS calls these by name (CameraBridge in the partner map module).
+-keepclassmembers class soc.athara.app.modules.partner.map.** {
+    @android.webkit.JavascriptInterface <methods>;
+}

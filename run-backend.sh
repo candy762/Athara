@@ -204,6 +204,7 @@ do_start() {
   rotate_log
   { echo; echo "===== server start $(date -u +%FT%TZ) host=$HOST port=$PORT ====="; } >> "$SERVER_LOG"
   export BIND_ADDR="$HOST:$PORT"; export RUST_LOG="${RUST_LOG:-info}"
+  [ -s "$BACK/client-assets/map/lib/three/build/three.module.js" ] || rec WARN assets "partner map libraries missing in $BACK/client-assets: run  bash backend/scripts/fetch-client-assets.sh  (once, needs internet)"
   fact command "BIND_ADDR=$BIND_ADDR $BIN   (cwd: $BACK)"
   if [ "$mode" = fg ]; then
     emit "running in foreground; Ctrl+C stops the server. Output also goes to $SERVER_LOG"

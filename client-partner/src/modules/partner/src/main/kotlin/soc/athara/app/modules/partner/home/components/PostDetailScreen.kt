@@ -1,5 +1,6 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.modules.partner.assets.RemoteFonts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import soc.athara.app.shared.designsystem.stableNavigationBarsPadding
@@ -56,12 +57,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.ExperimentalTextApi
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import soc.athara.app.modules.partner.R
@@ -86,13 +83,8 @@ private val DetailH1 = 30.sp
 private const val DetailH1Embolden = 0f
 
 
-@OptIn(ExperimentalTextApi::class)
-internal val DetailH1Font = FontFamily(
-    Font(
-        R.font.inter_variable, FontWeight.Black,
-        variationSettings = FontVariation.Settings(FontWeight.Black, FontStyle.Normal),
-    ),
-)
+// Inter Black is downloaded from the backend (RemoteAssets); the system font is used until it arrives.
+internal val DetailH1Font: FontFamily get() = RemoteFonts.interBlack()
 
 
 internal fun detailH1Style(ink: Color) = TextStyle(

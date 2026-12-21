@@ -27,6 +27,23 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+
+        // The APK is sideloaded on arm64 phones only: don't ship the native libraries (MapLibre, ...) of the
+        // other CPU architectures.
+        ndk { abiFilters += "arm64-v8a" }
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/*.version",
+                "/META-INF/LICENSE*",
+                "/META-INF/NOTICE*",
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json",
+            )
+        }
     }
 
     buildFeatures {
@@ -58,6 +75,20 @@ android {
         release {
             buildConfigField("String", "API_BASE_URL", "\"https://api.example.org/\"") 
             buildConfigField("boolean", "ALLOW_CLEARTEXT", "false")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // Small sideload build for the home server: same API URL / cleartext as debug, but R8 + resource
+        // shrinking and signed with the debug key.   ./gradlew assembleSlim -PapiBaseUrl=http://<phone-ip>:8080/
+        create("slim") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("debug")
         }
     }
 

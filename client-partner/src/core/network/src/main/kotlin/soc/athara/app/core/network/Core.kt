@@ -37,6 +37,7 @@ object Core {
         val http: OkHttpClient,
         val retrofit: Retrofit,
         val sync: SyncApi,
+        val baseUrl: String,
     )
 
     @Volatile private var graph: Graph? = null
@@ -47,6 +48,9 @@ object Core {
     }
 
     val appContext: Context get() = requireGraph().context
+
+    /** API base URL (always ends with '/'). */
+    val baseUrl: String get() = requireGraph().baseUrl
     val secure: SecureStore get() = requireGraph().secure
     val tokens: TokenStore get() = requireGraph().tokens
 
@@ -107,6 +111,6 @@ object Core {
             authenticator(TokenAuthenticator(tokens, refreshApi))
         }
         val retrofit = retrofit(http)
-        return Graph(context, secure, tokens, http, retrofit, retrofit.create(SyncApi::class.java))
+        return Graph(context, secure, tokens, http, retrofit, retrofit.create(SyncApi::class.java), config.baseUrl)
     }
 }

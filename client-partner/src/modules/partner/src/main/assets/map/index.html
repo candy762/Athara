@@ -31,7 +31,7 @@
   // If the bundled libraries were never fetched, say so instead of staying blank.
   setTimeout(() => {
     const c = document.getElementById('chip');
-    if (c.textContent === 'loading…') c.textContent = 'Offline libs missing? Run: gradle fetchOfflineAssets';
+    if (c.textContent === 'loading…') c.textContent = 'Map libraries missing? Run backend/scripts/fetch-client-assets.sh on the server';
   }, 8000);
 </script>
 

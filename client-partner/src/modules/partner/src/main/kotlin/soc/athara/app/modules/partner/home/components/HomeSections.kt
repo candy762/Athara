@@ -1,11 +1,8 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.modules.partner.assets.RemoteFonts
 import androidx.annotation.DrawableRes
-import androidx.compose.ui.text.ExperimentalTextApi
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.offset
@@ -224,13 +221,8 @@ internal fun QuickActions(
 }
 
 
-@OptIn(ExperimentalTextApi::class)
-private val CreatePostFont = FontFamily(
-    Font(
-        R.font.inter_variable, FontWeight.Black,
-        variationSettings = FontVariation.Settings(FontWeight.Black, FontStyle.Normal),
-    ),
-)
+// Inter Black is downloaded from the backend (RemoteAssets); the system font is used until it arrives.
+private val CreatePostFont: FontFamily get() = RemoteFonts.interBlack()
 
 @Composable
 private fun CreatePostButton(onClick: () -> Unit, modifier: Modifier = Modifier) {

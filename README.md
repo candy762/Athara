@@ -22,3 +22,11 @@ make client-build-personal       # or -partner
 make backend-test                # cargo test (unit tests)
 make backend-smoke               # end-to-end curl check against a running server
 ```
+
+## Slim partner APK and server-hosted assets
+
+The partner app keeps heavy, rarely-changing files on the backend instead of in the APK:
+
+- `backend/client-assets/` is served at `GET /v1/assets/manifest` and `GET /v1/assets/files/<path>` (map JS/WASM libs, glTF models, the Inter font, offline terrain/basemap). On the server run **once**: `bash backend/scripts/fetch-client-assets.sh` (downloads the map libraries, needs internet). The app downloads, verifies (SHA-256) and caches them on first launch.
+- `GET /v1/config` returns the `app_config` table (feature flags, strings) with an ETag; edit it with SQL, e.g. `UPDATE app_config SET value = '{"enabled": false}' WHERE key = 'map3d';`
+- Build the small sideload APK (arm64 only, R8 + resource shrinking): `cd client-partner && ./gradlew assembleSlim -PapiBaseUrl=http://<phone-ip>:8080/`. CI uploads it as `apkSlim-partner-*`.

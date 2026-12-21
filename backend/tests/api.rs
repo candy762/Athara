@@ -36,6 +36,17 @@ async fn health_and_unknown_routes() {
 }
 
 #[tokio::test]
+async fn remote_config_and_client_assets_are_public() {
+    let app = app!();
+    let (status, v) = app.get("/v1/config", None).await;
+    assert_eq!(status, 200, "{v}");
+    assert_eq!(v["map3d"]["enabled"], true);
+    let (status, v) = app.get("/v1/assets/manifest", None).await;
+    assert_eq!(status, 200, "{v}");
+    assert!(v["files"].is_array(), "{v}");
+}
+
+#[tokio::test]
 async fn signup_me_login_and_duplicates() {
     let app = app!();
     let s = app.signup_personal().await;

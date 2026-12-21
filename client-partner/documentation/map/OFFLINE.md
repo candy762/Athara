@@ -1,14 +1,28 @@
-# Offline setup
+# Server-hosted map assets
 
-1. **Libraries (once, needs internet):** `./gradlew :partner:fetchOfflineAssets`
-   (Android Studio: Gradle panel > partner > Tasks > offline). Builds fail with a clear message until this is done.
-2. **Models:** bundled demo models are in `src/modules/partner/src/main/assets/map/models/`. Extra models can be pushed to the
-   device at `<app files dir>/offline/models/*.glb` and referenced as `/offline/models/x.glb` in the catalog.
-3. **Offline basemap:** put these in `<app files dir>/offline/` (e.g. via `adb push` or an in-app downloader):
+The APK no longer contains the map libraries, glTF models, the Inter font or terrain data. They live in the
+backend's `client-assets/` folder (override with `CLIENT_ASSETS_DIR`), are listed with SHA-256 at
+`GET /v1/assets/manifest` and served from `GET /v1/assets/files/<path>`. The app downloads what is missing
+or changed on startup (and when the 3D map is opened), verifies the hashes and caches everything under
+`<app files dir>/remote-assets/`. It only needs your server once per asset version.
+
+Folder layout on the server (`backend/client-assets/`):
+
+| Path | What | Served to the WebView as |
+|---|---|---|
+| `map/lib/**` | maplibre-gl, pmtiles, three.js, DRACO (run `backend/scripts/fetch-client-assets.sh` once, needs internet) | `/assets/map/lib/...` |
+| `map/models/*.glb` | demo / catalog glTF models | `/assets/map/models/...` |
+| `fonts/inter_variable.ttf` | Inter variable font (headline font) | loaded by `RemoteFonts` |
+| `offline/**` | offline basemap: `style.json`, `<area>.pmtiles`, glyphs, sprite, extra `.glb` | `/offline/...` |
+
+The page `assets/map/index.html` stays in the APK (34 KB).
+
+Offline basemap: drop these into `backend/client-assets/offline/` (they are not committed):
    - `style.json`: MapLibre style; its vector source must be
      `pmtiles://https://appassets.androidplatform.net/offline/<area>.pmtiles`
    - `<area>.pmtiles`: vector tile archive for your region
    - glyphs/sprite referenced by the style, e.g. `/offline/fonts/{fontstack}/{range}.pbf`, `/offline/sprite`
+   Extra models referenced as `/offline/models/x.glb` go in `offline/models/`.
    Without these the page falls back to the online OpenFreeMap style.
 
 Model compression: Meshopt (recommended) and Draco are both decoded locally; KTX2 textures are not supported yet.

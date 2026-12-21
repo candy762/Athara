@@ -12,16 +12,25 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,23 +42,25 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.io.RandomAccessFile
+import soc.athara.app.modules.partner.assets.RemoteAssets
 
 private const val APP_URL = "https://appassets.androidplatform.net/assets/map/index.html"
 
+private fun notFound() =
+    WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+
 /**
- * Serves files from <filesDir>/offline/ at https://appassets.androidplatform.net/offline/...
- * (offline basemap: style.json, *.pmtiles, glyphs, sprites, extra .glb models). Supports HTTP Range,
- * which PMTiles needs to read tiles out of a single large archive.
+ * Serves a file the app downloaded from the backend (see [RemoteAssets]) to the WebView. Supports HTTP Range,
+ * which PMTiles needs to read tiles out of a single large archive. [serverPath] is relative to the asset root,
+ * e.g. `map/lib/maplibre-gl.js` or `offline/style.json`.
  */
-private fun serveOffline(ctx: Context, request: WebResourceRequest): WebResourceResponse? {
-    val rel = request.url.path?.removePrefix("/offline/") ?: return null
-    if (rel.contains("..")) return null
-    val file = File(File(ctx.filesDir, "offline"), rel)
-    if (!file.isFile) {
-        return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-    }
+private fun serveRemote(ctx: Context, serverPath: String, request: WebResourceRequest): WebResourceResponse {
+    val file = RemoteAssets.file(ctx, serverPath) ?: return notFound()
     val mime = when (file.extension.lowercase()) {
+        "js", "mjs" -> "text/javascript"
+        "css" -> "text/css"
         "json" -> "application/json"
+        "wasm" -> "application/wasm"
         "pbf" -> "application/x-protobuf"
         "png" -> "image/png"
         "glb" -> "model/gltf-binary"
@@ -69,6 +80,10 @@ private fun serveOffline(ctx: Context, request: WebResourceRequest): WebResource
     val h = mapOf("Accept-Ranges" to "bytes", "Content-Range" to "bytes $start-$end/$len", "Content-Length" to "${end - start + 1}")
     return WebResourceResponse(mime, null, 206, "Partial Content", h, rangeStream(file, start, end - start + 1))
 }
+
+/** The map page itself stays in the APK; its libraries and models come from the backend. */
+private fun isRemoteAssetPath(path: String) =
+    path.startsWith("/assets/map/lib/") || path.startsWith("/assets/map/models/")
 
 private fun rangeStream(file: File, start: Long, length: Long): InputStream {
     val raf = RandomAccessFile(file, "r").also { it.seek(start) }
@@ -103,16 +118,61 @@ private class CameraBridge(private val ctx: Context) {
 }
 
 /**
- * Full-screen MapLibre GL JS + three.js map that renders glTF models with true depth against
- * the 3D buildings. The page lives in assets/map/index.html and is served over
- * https://appassets.androidplatform.net so ES modules and CORS work.
+ * Full-screen glTF model map. The libraries and models are not packed in the APK: they are downloaded from the
+ * backend the first time (see [RemoteAssets]) and cached, then the WebView page is shown.
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun ModelMapScreen(hasLocation: Boolean, onClose: () -> Unit) {
     val context = LocalContext.current
     BackHandler(onBack = onClose)
 
+    var ready by remember { mutableStateOf(RemoteAssets.isMapReady(context)) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(attempt) {
+        error = null
+        val res = RemoteAssets.sync(context) { done, total -> progress = done to total }
+        if (RemoteAssets.isMapReady(context)) ready = true
+        else error = res.exceptionOrNull()?.message ?: "Map files are not available"
+    }
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (ready) {
+            MapWebView(hasLocation)
+        } else {
+            Column(
+                Modifier.align(Alignment.Center).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (error == null) {
+                    CircularProgressIndicator()
+                    val p = progress
+                    Text(if (p != null && p.second > 0) "Downloading map files ${p.first}/${p.second}" else "Contacting server…")
+                } else {
+                    Text("Can't download the map files from your server.\n$error")
+                    Button(onClick = { attempt++ }) { Text("Retry") }
+                }
+            }
+        }
+        SmallFloatingActionButton(
+            onClick = onClose,
+            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp),
+        ) { Text("✕") }
+    }
+}
+
+/**
+ * Full-screen MapLibre GL JS + three.js map that renders glTF models with true depth against
+ * the 3D buildings. The page lives in assets/map/index.html (in the APK) and is served over
+ * https://appassets.androidplatform.net so ES modules and CORS work; its libraries and models are
+ * served from the files downloaded by [RemoteAssets].
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun MapWebView(hasLocation: Boolean) {
+    val context = LocalContext.current
     val webView = remember {
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
@@ -127,9 +187,14 @@ fun ModelMapScreen(hasLocation: Boolean, onClose: () -> Unit) {
             settings.mediaPlaybackRequiresUserGesture = false
             addJavascriptInterface(CameraBridge(context), "Android")
             webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                    if (request.url.path?.startsWith("/offline/") == true) serveOffline(context, request)
-                    else assetLoader.shouldInterceptRequest(request.url)
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    val path = request.url.path ?: return null
+                    return when {
+                        path.startsWith("/offline/") -> serveRemote(context, path.removePrefix("/"), request)
+                        isRemoteAssetPath(path) -> serveRemote(context, path.removePrefix("/assets/"), request)
+                        else -> assetLoader.shouldInterceptRequest(request.url)
+                    }
+                }
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
@@ -140,12 +205,5 @@ fun ModelMapScreen(hasLocation: Boolean, onClose: () -> Unit) {
         }
     }
     DisposableEffect(Unit) { onDispose { webView.destroy() } }
-
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
-        SmallFloatingActionButton(
-            onClick = onClose,
-            modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp),
-        ) { Text("✕") }
-    }
+    AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
 }
