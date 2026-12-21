@@ -22,4 +22,3 @@ make client-build-personal       # or -partner
 make backend-test                # cargo test (unit tests)
 make backend-smoke               # end-to-end curl check against a running server
 ```
-# Athara

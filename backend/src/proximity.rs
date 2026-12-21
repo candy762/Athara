@@ -24,9 +24,12 @@ use crate::users;
 
 const DAY: i64 = 86_400;
 
-static HANDLE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{8}$").expect("valid regex"));
-static NONCE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{11}$").expect("valid regex"));
-static BEACON_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{16}$").expect("valid regex"));
+static HANDLE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{8}$").expect("valid regex"));
+static NONCE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{11}$").expect("valid regex"));
+static BEACON_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{16}$").expect("valid regex"));
 
 fn is_open(status: &str) -> bool {
     status == "CREATED" || status == "CLAIMED"
@@ -43,12 +46,17 @@ fn random_b64(n: usize) -> String {
 }
 
 fn thresholds(s: &Settings) -> Thresholds {
-    Thresholds { near_dbm: s.proximity_rssi_near_dbm, floor_dbm: s.proximity_rssi_floor_dbm, disagree_db: s.proximity_rssi_disagree_db }
+    Thresholds {
+        near_dbm: s.proximity_rssi_near_dbm,
+        floor_dbm: s.proximity_rssi_floor_dbm,
+        disagree_db: s.proximity_rssi_disagree_db,
+    }
 }
 
 /// Stable public handle of a merchant: first 6 bytes of HMAC-SHA256(JWT secret, "merchant-handle:" + id), base64url.
 pub fn merchant_handle(user_id: &str, s: &Settings) -> String {
-    let mut mac = Hmac::<Sha256>::new_from_slice(s.jwt_secret.as_bytes()).expect("HMAC accepts any key length");
+    let mut mac = Hmac::<Sha256>::new_from_slice(s.jwt_secret.as_bytes())
+        .expect("HMAC accepts any key length");
     mac.update(format!("merchant-handle:{user_id}").as_bytes());
     b64(&mac.finalize().into_bytes()[..6])
 }
@@ -77,7 +85,12 @@ const ICOLS: &str = "id, payer_id, merchant_id, amount_minor, currency, status, 
                      merchant_rssi, proximity, expires_at, claim_expires_at, created_at, updated_at, completed_at";
 
 /// JSON shape of `IntentOut` (null fields are omitted).
-fn view(i: &Intent, beacon_id: Option<&str>, payer_name: Option<&str>, merchant_name: Option<&str>) -> Value {
+fn view(
+    i: &Intent,
+    beacon_id: Option<&str>,
+    payer_name: Option<&str>,
+    merchant_name: Option<&str>,
+) -> Value {
     let mut out = Map::new();
     out.insert("intentId".into(), json!(i.id));
     out.insert("status".into(), json!(i.status));
@@ -100,13 +113,29 @@ fn view(i: &Intent, beacon_id: Option<&str>, payer_name: Option<&str>, merchant_
     Value::Object(out)
 }
 
-async fn display_name(conn: &mut PgConnection, user_id: &str) -> Result<Option<String>, sqlx::Error> {
-    sqlx::query_scalar::<_, String>("SELECT display_name FROM users WHERE id = $1").bind(user_id).fetch_optional(conn).await
+async fn display_name(
+    conn: &mut PgConnection,
+    user_id: &str,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar::<_, String>("SELECT display_name FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_optional(conn)
+        .await
 }
 
-async fn load(conn: &mut PgConnection, intent_id: &str, lock: bool) -> Result<Option<Intent>, sqlx::Error> {
-    let sql = format!("SELECT {ICOLS} FROM proximity_intents WHERE id = $1{}", if lock { " FOR UPDATE" } else { "" });
-    sqlx::query_as::<_, Intent>(&sql).bind(intent_id).fetch_optional(conn).await
+async fn load(
+    conn: &mut PgConnection,
+    intent_id: &str,
+    lock: bool,
+) -> Result<Option<Intent>, sqlx::Error> {
+    let sql = format!(
+        "SELECT {ICOLS} FROM proximity_intents WHERE id = $1{}",
+        if lock { " FOR UPDATE" } else { "" }
+    );
+    sqlx::query_as::<_, Intent>(&sql)
+        .bind(intent_id)
+        .fetch_optional(conn)
+        .await
 }
 
 /// Marks overdue intents EXPIRED (CREATED past `expires_at`, CLAIMED past `claim_expires_at`), optionally only one.
@@ -117,7 +146,13 @@ async fn expire_due(pool: &PgPool, intent_id: Option<&str>, t: i64) -> Result<()
             "UPDATE proximity_intents SET status = 'EXPIRED', beacon_hash = NULL, updated_at = $1 \
              WHERE status = $2 AND {column} < $3 AND ($4::TEXT IS NULL OR id = $4)"
         );
-        sqlx::query(&sql).bind(t).bind(status).bind(t).bind(intent_id).execute(&mut *tx).await?;
+        sqlx::query(&sql)
+            .bind(t)
+            .bind(status)
+            .bind(t)
+            .bind(intent_id)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await
 }
@@ -151,14 +186,34 @@ async fn check_caps(
     s: &Settings,
     exclude_id: Option<&str>,
 ) -> Result<(), ApiError> {
-    let per_payment = if reduced { s.proximity_reduced_max_amount_minor } else { s.proximity_max_amount_minor };
+    let per_payment = if reduced {
+        s.proximity_reduced_max_amount_minor
+    } else {
+        s.proximity_max_amount_minor
+    };
     if amount < 1 || amount > per_payment {
-        return Err(ApiError::new(400, if amount > 0 { "AMOUNT_OVER_LIMIT" } else { "INVALID_AMOUNT" }));
+        return Err(ApiError::new(
+            400,
+            if amount > 0 {
+                "AMOUNT_OVER_LIMIT"
+            } else {
+                "INVALID_AMOUNT"
+            },
+        ));
     }
-    if spent_last_day(&mut *conn, payer_id, t, false, exclude_id).await?.saturating_add(amount) > s.proximity_daily_cap_minor {
+    if spent_last_day(&mut *conn, payer_id, t, false, exclude_id)
+        .await?
+        .saturating_add(amount)
+        > s.proximity_daily_cap_minor
+    {
         return Err(ApiError::new(409, "DAILY_LIMIT"));
     }
-    if reduced && spent_last_day(&mut *conn, payer_id, t, true, exclude_id).await?.saturating_add(amount) > s.proximity_reduced_daily_cap_minor {
+    if reduced
+        && spent_last_day(&mut *conn, payer_id, t, true, exclude_id)
+            .await?
+            .saturating_add(amount)
+            > s.proximity_reduced_daily_cap_minor
+    {
         return Err(ApiError::new(409, "DAILY_LIMIT"));
     }
     Ok(())
@@ -237,7 +292,8 @@ pub async fn create_intent(
         Some(id) => users::get_by_id(&mut tx, &id).await?,
         None => None,
     };
-    let Some(merchant) = merchant.filter(|m| m.account_type == "PARTNER" && m.id != payer.id) else {
+    let Some(merchant) = merchant.filter(|m| m.account_type == "PARTNER" && m.id != payer.id)
+    else {
         return Err(ApiError::new(400, "INVALID_TOKEN"));
     };
     check_caps(&mut tx, &payer.id, amount_minor, reduced_mode, t, s, None).await?;
@@ -290,7 +346,12 @@ pub async fn create_intent(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(view(&intent, Some(beacon_id.as_str()), None, Some(merchant.display_name.as_str())))
+    Ok(view(
+        &intent,
+        Some(beacon_id.as_str()),
+        None,
+        Some(merchant.display_name.as_str()),
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------- merchant side
@@ -318,14 +379,19 @@ pub async fn claim(
         if !BEACON_RE.is_match(beacon) {
             return Err(ApiError::new(400, "INVALID_TOKEN"));
         }
-        let found = sqlx::query_as::<_, Intent>(&format!("SELECT {ICOLS} FROM proximity_intents WHERE beacon_hash = $1 LIMIT 1"))
-            .bind(hash_token(beacon))
-            .fetch_optional(&mut *conn)
-            .await?;
+        let found = sqlx::query_as::<_, Intent>(&format!(
+            "SELECT {ICOLS} FROM proximity_intents WHERE beacon_hash = $1 LIMIT 1"
+        ))
+        .bind(hash_token(beacon))
+        .fetch_optional(&mut *conn)
+        .await?;
         (found, merchant_rssi)
     } else if let Some(id) = intent_id {
         // Without a beacon the merchant may only claim reduced-mode intents (no merchant signal reading).
-        (load(&mut conn, id, false).await?.filter(|i| i.reduced_mode), None)
+        (
+            load(&mut conn, id, false).await?.filter(|i| i.reduced_mode),
+            None,
+        )
     } else {
         return Err(ApiError::new(400, "INVALID_TOKEN"));
     };
@@ -361,7 +427,9 @@ pub async fn claim(
     .await?
     .rows_affected();
     let fresh = load(&mut conn, &intent.id, false).await?;
-    let Some(fresh) = fresh.filter(|_| won == 1) else { return Err(ApiError::new(409, "SESSION_NOT_OPEN")) };
+    let Some(fresh) = fresh.filter(|_| won == 1) else {
+        return Err(ApiError::new(409, "SESSION_NOT_OPEN"));
+    };
     let payer_name = display_name(&mut conn, &fresh.payer_id).await?;
     Ok(view(&fresh, None, payer_name.as_deref(), None))
 }
@@ -389,11 +457,19 @@ pub async fn inbox(pool: &PgPool, merchant: &User) -> Result<Vec<Value>, ApiErro
 }
 
 /// `POST /intents/{id}/accept` — the merchant accepts a claimed intent; the money moves.
-pub async fn accept(pool: &PgPool, merchant: &User, intent_id: &str, s: &Settings) -> Result<Value, ApiError> {
+pub async fn accept(
+    pool: &PgPool,
+    merchant: &User,
+    intent_id: &str,
+    s: &Settings,
+) -> Result<Value, ApiError> {
     let t = now();
     expire_due(pool, Some(intent_id), t).await?;
     let mut tx = pool.begin().await?;
-    let Some(mut intent) = load(&mut tx, intent_id, true).await?.filter(|i| i.merchant_id == merchant.id) else {
+    let Some(mut intent) = load(&mut tx, intent_id, true)
+        .await?
+        .filter(|i| i.merchant_id == merchant.id)
+    else {
         return Err(ApiError::new(404, "NOT_FOUND"));
     };
     if intent.status == "COMPLETED" {
@@ -402,9 +478,29 @@ pub async fn accept(pool: &PgPool, merchant: &User, intent_id: &str, s: &Setting
     if intent.status != "CLAIMED" {
         return Err(ApiError::new(409, "SESSION_NOT_OPEN"));
     }
-    let Some(payer) = users::get_by_id(&mut tx, &intent.payer_id).await? else { return Err(ApiError::internal()) };
-    check_caps(&mut tx, &payer.id, intent.amount_minor, intent.reduced_mode, t, s, Some(intent.id.as_str())).await?;
-    settle_transfer(&mut tx, &payer, merchant, intent.amount_minor, &intent.id, t, s).await?;
+    let Some(payer) = users::get_by_id(&mut tx, &intent.payer_id).await? else {
+        return Err(ApiError::internal());
+    };
+    check_caps(
+        &mut tx,
+        &payer.id,
+        intent.amount_minor,
+        intent.reduced_mode,
+        t,
+        s,
+        Some(intent.id.as_str()),
+    )
+    .await?;
+    settle_transfer(
+        &mut tx,
+        &payer,
+        merchant,
+        intent.amount_minor,
+        &intent.id,
+        t,
+        s,
+    )
+    .await?;
     sqlx::query("UPDATE proximity_intents SET status = 'COMPLETED', completed_at = $1, updated_at = $1, beacon_hash = NULL WHERE id = $2")
         .bind(t)
         .bind(&intent.id)
@@ -424,7 +520,10 @@ pub async fn cancel(pool: &PgPool, user: &User, intent_id: &str) -> Result<Value
     let t = now();
     expire_due(pool, Some(intent_id), t).await?;
     let mut tx = pool.begin().await?;
-    let Some(mut intent) = load(&mut tx, intent_id, true).await?.filter(|i| user.id == i.payer_id || user.id == i.merchant_id) else {
+    let Some(mut intent) = load(&mut tx, intent_id, true)
+        .await?
+        .filter(|i| user.id == i.payer_id || user.id == i.merchant_id)
+    else {
         return Err(ApiError::new(404, "NOT_FOUND"));
     };
     if intent.status == "COMPLETED" {
@@ -448,7 +547,10 @@ pub async fn cancel(pool: &PgPool, user: &User, intent_id: &str) -> Result<Value
 pub async fn get_intent(pool: &PgPool, user: &User, intent_id: &str) -> Result<Value, ApiError> {
     expire_due(pool, Some(intent_id), now()).await?;
     let mut conn = pool.acquire().await?;
-    let Some(intent) = load(&mut conn, intent_id, false).await?.filter(|i| user.id == i.payer_id || user.id == i.merchant_id) else {
+    let Some(intent) = load(&mut conn, intent_id, false)
+        .await?
+        .filter(|i| user.id == i.payer_id || user.id == i.merchant_id)
+    else {
         return Err(ApiError::new(404, "NOT_FOUND"));
     };
     let (mut payer_name, mut merchant_name) = (None, None);
@@ -457,7 +559,12 @@ pub async fn get_intent(pool: &PgPool, user: &User, intent_id: &str) -> Result<V
     } else {
         merchant_name = display_name(&mut conn, &intent.merchant_id).await?;
     }
-    Ok(view(&intent, None, payer_name.as_deref(), merchant_name.as_deref()))
+    Ok(view(
+        &intent,
+        None,
+        payer_name.as_deref(),
+        merchant_name.as_deref(),
+    ))
 }
 
 /// Housekeeping: expire what is due, drop finished intents older than 30 days and long-expired beacons.
@@ -467,7 +574,10 @@ pub async fn purge_old(pool: &PgPool, t: i64) -> Result<(), sqlx::Error> {
         .bind(t - 30 * DAY)
         .execute(pool)
         .await?;
-    sqlx::query("DELETE FROM merchant_beacons WHERE expires_at < $1").bind(t - 3600).execute(pool).await?;
+    sqlx::query("DELETE FROM merchant_beacons WHERE expires_at < $1")
+        .bind(t - 3600)
+        .execute(pool)
+        .await?;
     Ok(())
 }
 

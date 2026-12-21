@@ -1,12 +1,6 @@
 //! `/v1/auth/*` — port of `backend/app/routers/auth.py`.
 
-use axum::{
-    body::Bytes,
-    extract::State,
-    http::StatusCode,
-    routing::post,
-    Json, Router,
-};
+use axum::{body::Bytes, extract::State, http::StatusCode, routing::post, Json, Router};
 use serde_json::{json, Value};
 use sqlx::PgConnection;
 
@@ -15,14 +9,14 @@ use crate::db::now;
 use crate::deps::{AppState, ClientIp};
 use crate::errors::ApiError;
 use crate::models::RefreshToken;
+use crate::phone;
 use crate::schemas::{
-    parse_json, LoginIn, RefreshIn, ResetIn, SendCodeIn, SignUpIn, SocialLoginIn, SocialSignUpIn, TokenOut,
-    ValidateIn, VerifyIn, VerifyOut,
+    parse_json, LoginIn, RefreshIn, ResetIn, SendCodeIn, SignUpIn, SocialLoginIn, SocialSignUpIn,
+    TokenOut, ValidateIn, VerifyIn, VerifyOut,
 };
 use crate::security::{hash_password_async, hash_token, verify_password_async};
 use crate::users::{self, NewUser, UserOut};
 use crate::validators::{self as v, Collector};
-use crate::phone;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -45,28 +39,51 @@ async fn token_out(
     family_id: Option<&str>,
 ) -> Result<TokenOut, ApiError> {
     let (access, refresh) = users::issue_session(&mut *conn, s, user_id, family_id).await?;
-    let user = users::get_by_id(&mut *conn, user_id).await?.ok_or_else(ApiError::internal)?;
-    Ok(TokenOut { access_token: access, refresh_token: refresh, user: Some(users::user_dto(&user, s)) })
+    let user = users::get_by_id(&mut *conn, user_id)
+        .await?
+        .ok_or_else(ApiError::internal)?;
+    Ok(TokenOut {
+        access_token: access,
+        refresh_token: refresh,
+        user: Some(users::user_dto(&user, s)),
+    })
 }
 
-async fn revoke_family(conn: &mut PgConnection, family_id: &str, t: i64) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE refresh_tokens SET revoked_at = $1 WHERE family_id = $2 AND revoked_at IS NULL")
-        .bind(t)
-        .bind(family_id)
-        .execute(conn)
-        .await?;
+async fn revoke_family(
+    conn: &mut PgConnection,
+    family_id: &str,
+    t: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE refresh_tokens SET revoked_at = $1 WHERE family_id = $2 AND revoked_at IS NULL",
+    )
+    .bind(t)
+    .bind(family_id)
+    .execute(conn)
+    .await?;
     Ok(())
 }
 
-async fn signup(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes) -> Result<Json<TokenOut>, ApiError> {
+async fn signup(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    body: Bytes,
+) -> Result<Json<TokenOut>, ApiError> {
     let b = SignUpIn::parse(&parse_json(&body))?;
     st.limiters.signup_ip.check(&ip)?;
     let s = &st.settings;
 
     let mut c = Collector::default();
     let account_type = c.run(v::account_type(Some(&b.account_type)));
-    let has_identifier = b.identifier.as_deref().is_some_and(|i| !i.trim().is_empty());
-    let identifier = if has_identifier { c.run(v::e164(b.identifier.as_deref(), "identifier")) } else { None };
+    let has_identifier = b
+        .identifier
+        .as_deref()
+        .is_some_and(|i| !i.trim().is_empty());
+    let identifier = if has_identifier {
+        c.run(v::e164(b.identifier.as_deref(), "identifier"))
+    } else {
+        None
+    };
     let username = c.run(v::username(b.username.as_deref())).flatten();
     let email = c.run(v::email(b.email.as_deref())).flatten();
     let display_name = c.run(v::name(Some(&b.name)));
@@ -74,30 +91,52 @@ async fn signup(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes)
     let pw = c.run(v::password(Some(&b.password), "password"));
     let (industry, phone_no, registration_id) = match &b.details {
         Some(d) => (
-            c.run(v::short(d.industry.as_deref(), "industry", 100, false)).flatten(),
-            c.run(v::short(d.phone.as_deref(), "phone", 30, false)).flatten(),
-            c.run(v::short(d.registration_id.as_deref(), "registrationId", 100, false)).flatten(),
+            c.run(v::short(d.industry.as_deref(), "industry", 100, false))
+                .flatten(),
+            c.run(v::short(d.phone.as_deref(), "phone", 30, false))
+                .flatten(),
+            c.run(v::short(
+                d.registration_id.as_deref(),
+                "registrationId",
+                100,
+                false,
+            ))
+            .flatten(),
         ),
         None => (None, None, None),
     };
-    if account_type.as_deref() == Some("PERSONAL") && username.is_none() && !c.has_any(&["username"]) {
+    if account_type.as_deref() == Some("PERSONAL")
+        && username.is_none()
+        && !c.has_any(&["username"])
+    {
         c.add("username", "REQUIRED");
     }
     if account_type.as_deref().is_some_and(|t| t != "PERSONAL") && !has_identifier {
         c.add("identifier", "REQUIRED");
     }
-    if account_type.is_some() && !has_identifier && username.is_none() && !c.has_any(&["identifier", "username"]) {
+    if account_type.is_some()
+        && !has_identifier
+        && username.is_none()
+        && !c.has_any(&["identifier", "username"])
+    {
         c.add("identifier", "REQUIRED");
     }
     c.finish()?;
 
-    let (Some(account_type), Some(display_name), Some(pw)) = (account_type, display_name, pw) else {
+    let (Some(account_type), Some(display_name), Some(pw)) = (account_type, display_name, pw)
+    else {
         return Err(ApiError::internal());
     };
     let password_hash = hash_password_async(pw).await?;
 
     let mut tx = st.pool.begin().await?;
-    users::ensure_unique(&mut *tx, identifier.as_deref(), username.as_deref(), email.as_deref()).await?;
+    users::ensure_unique(
+        &mut *tx,
+        identifier.as_deref(),
+        username.as_deref(),
+        email.as_deref(),
+    )
+    .await?;
     if s.require_phone_verification_signup {
         if let Some(id) = identifier.as_deref() {
             phone::consume_proof(&mut *tx, b.phone_verification_token.as_deref(), Some(id)).await?;
@@ -125,7 +164,11 @@ async fn signup(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes)
     Ok(Json(out))
 }
 
-async fn validate_field(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes) -> Result<Json<Value>, ApiError> {
+async fn validate_field(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    body: Bytes,
+) -> Result<Json<Value>, ApiError> {
     let b = ValidateIn::parse(&parse_json(&body))?;
     st.limiters.validate_ip.check(&ip)?;
     let value = b.value.as_deref();
@@ -149,7 +192,11 @@ async fn validate_field(State(st): State<AppState>, ClientIp(ip): ClientIp, body
     };
     let normalized = match normalized {
         Ok(n) => n,
-        Err(issue) => return Ok(Json(json!({"valid": false, "code": issue.code, "message": issue.message}))),
+        Err(issue) => {
+            return Ok(Json(
+                json!({"valid": false, "code": issue.code, "message": issue.message}),
+            ))
+        }
     };
     if let Some(n) = normalized.filter(|n| !n.is_empty()) {
         let sql = match b.field.as_str() {
@@ -159,16 +206,25 @@ async fn validate_field(State(st): State<AppState>, ClientIp(ip): ClientIp, body
             _ => None,
         };
         if let Some(sql) = sql {
-            let taken: Option<String> = sqlx::query_scalar(sql).bind(n).fetch_optional(&st.pool).await?;
+            let taken: Option<String> = sqlx::query_scalar(sql)
+                .bind(n)
+                .fetch_optional(&st.pool)
+                .await?;
             if taken.is_some() {
-                return Ok(Json(json!({"valid": false, "code": "TAKEN", "message": v::message(&b.field, "TAKEN")})));
+                return Ok(Json(
+                    json!({"valid": false, "code": "TAKEN", "message": v::message(&b.field, "TAKEN")}),
+                ));
             }
         }
     }
     Ok(Json(json!({"valid": true})))
 }
 
-async fn login(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes) -> Result<Json<TokenOut>, ApiError> {
+async fn login(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    body: Bytes,
+) -> Result<Json<TokenOut>, ApiError> {
     let b = LoginIn::parse(&parse_json(&body))?;
     let ident = b.identifier.trim().to_lowercase();
     st.limiters.login_ip.check(&ip)?;
@@ -190,18 +246,23 @@ async fn login(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes) 
     Ok(Json(out))
 }
 
-async fn social_login(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes) -> Result<Json<TokenOut>, ApiError> {
+async fn social_login(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    body: Bytes,
+) -> Result<Json<TokenOut>, ApiError> {
     let b = SocialLoginIn::parse(&parse_json(&body))?;
     st.limiters.login_ip.check(&ip)?;
     if b.provider.to_lowercase() != "google" {
         return Err(ApiError::new(400, "UNSUPPORTED_PROVIDER"));
     }
     let claims = st.google.verify(&b.id_token).await?;
-    let user_id: Option<String> =
-        sqlx::query_scalar("SELECT user_id FROM social_identities WHERE provider = 'google' AND subject = $1")
-            .bind(&claims.subject)
-            .fetch_optional(&st.pool)
-            .await?;
+    let user_id: Option<String> = sqlx::query_scalar(
+        "SELECT user_id FROM social_identities WHERE provider = 'google' AND subject = $1",
+    )
+    .bind(&claims.subject)
+    .fetch_optional(&st.pool)
+    .await?;
     let Some(user_id) = user_id else {
         return Err(ApiError::new(404, "ACCOUNT_NOT_FOUND"));
     };
@@ -211,7 +272,11 @@ async fn social_login(State(st): State<AppState>, ClientIp(ip): ClientIp, body: 
     Ok(Json(out))
 }
 
-async fn social_signup(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes) -> Result<Json<TokenOut>, ApiError> {
+async fn social_signup(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    body: Bytes,
+) -> Result<Json<TokenOut>, ApiError> {
     let b = SocialSignUpIn::parse(&parse_json(&body))?;
     st.limiters.signup_ip.check(&ip)?;
     let s = &st.settings;
@@ -222,22 +287,37 @@ async fn social_signup(State(st): State<AppState>, ClientIp(ip): ClientIp, body:
     let identifier = v::e164(Some(&b.identifier), "identifier")?;
     let claims = st.google.verify(&b.id_token).await?;
 
-    let email_local = claims.email.as_deref().and_then(|e| e.split('@').next()).filter(|x| !x.is_empty());
-    let base = claims.name.as_deref().filter(|x| !x.is_empty()).or(email_local).unwrap_or("User");
+    let email_local = claims
+        .email
+        .as_deref()
+        .and_then(|e| e.split('@').next())
+        .filter(|x| !x.is_empty());
+    let base = claims
+        .name
+        .as_deref()
+        .filter(|x| !x.is_empty())
+        .or(email_local)
+        .unwrap_or("User");
     let name: String = base.trim().chars().take(100).collect();
 
     let mut tx = st.pool.begin().await?;
-    let exists: Option<String> =
-        sqlx::query_scalar("SELECT user_id FROM social_identities WHERE provider = 'google' AND subject = $1")
-            .bind(&claims.subject)
-            .fetch_optional(&mut *tx)
-            .await?;
+    let exists: Option<String> = sqlx::query_scalar(
+        "SELECT user_id FROM social_identities WHERE provider = 'google' AND subject = $1",
+    )
+    .bind(&claims.subject)
+    .fetch_optional(&mut *tx)
+    .await?;
     if exists.is_some() {
         return Err(ApiError::new(409, "ACCOUNT_EXISTS"));
     }
     users::ensure_unique(&mut *tx, Some(&identifier), None, claims.email.as_deref()).await?;
     if s.require_phone_verification_signup {
-        phone::consume_proof(&mut *tx, b.phone_verification_token.as_deref(), Some(&identifier)).await?;
+        phone::consume_proof(
+            &mut *tx,
+            b.phone_verification_token.as_deref(),
+            Some(&identifier),
+        )
+        .await?;
     }
     let user_id = users::create_user(
         &mut *tx,
@@ -251,17 +331,23 @@ async fn social_signup(State(st): State<AppState>, ClientIp(ip): ClientIp, body:
         },
     )
     .await?;
-    sqlx::query("INSERT INTO social_identities (provider, subject, user_id) VALUES ('google', $1, $2)")
-        .bind(&claims.subject)
-        .bind(&user_id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "INSERT INTO social_identities (provider, subject, user_id) VALUES ('google', $1, $2)",
+    )
+    .bind(&claims.subject)
+    .bind(&user_id)
+    .execute(&mut *tx)
+    .await?;
     let out = token_out(&mut *tx, s, &user_id, None).await?;
     tx.commit().await?;
     Ok(Json(out))
 }
 
-async fn reset_password(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes) -> Result<Json<UserOut>, ApiError> {
+async fn reset_password(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    body: Bytes,
+) -> Result<Json<UserOut>, ApiError> {
     let b = ResetIn::parse(&parse_json(&body))?;
     st.limiters.login_ip.check(&ip)?;
     let new_password = v::password(Some(&b.new_password), "newPassword")?;
@@ -274,7 +360,12 @@ async fn reset_password(State(st): State<AppState>, ClientIp(ip): ClientIp, body
     };
 
     let mut tx = st.pool.begin().await?;
-    phone::consume_proof(&mut *tx, b.phone_verification_token.as_deref(), user.identifier.as_deref()).await?;
+    phone::consume_proof(
+        &mut *tx,
+        b.phone_verification_token.as_deref(),
+        user.identifier.as_deref(),
+    )
+    .await?;
     let hash = hash_password_async(new_password).await?;
     sqlx::query("UPDATE users SET password_hash = $1, updated_at = $2 WHERE id = $3")
         .bind(hash)
@@ -287,7 +378,11 @@ async fn reset_password(State(st): State<AppState>, ClientIp(ip): ClientIp, body
     Ok(Json(users::user_dto(&user, &st.settings)))
 }
 
-async fn send_code(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes) -> Result<StatusCode, ApiError> {
+async fn send_code(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    body: Bytes,
+) -> Result<StatusCode, ApiError> {
     let b = SendCodeIn::parse(&parse_json(&body))?;
     st.limiters.otp_ip.check(&ip)?;
     let phone_no = v::e164(Some(&b.phone), "phone")?;
@@ -295,32 +390,47 @@ async fn send_code(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Byt
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn verify_phone(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes) -> Result<Json<VerifyOut>, ApiError> {
+async fn verify_phone(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    body: Bytes,
+) -> Result<Json<VerifyOut>, ApiError> {
     let b = VerifyIn::parse(&parse_json(&body))?;
     st.limiters.otp_ip.check(&ip)?;
     let phone_no = v::e164(Some(&b.phone), "phone")?;
     let code = v::otp_code(&b.code)?;
     match phone::verify_code(&st.pool, &st.settings, &phone_no, &code).await? {
-        Some(token) => Ok(Json(VerifyOut { verification_token: token })),
+        Some(token) => Ok(Json(VerifyOut {
+            verification_token: token,
+        })),
         None => Err(ApiError::new(400, "INVALID_CODE")),
     }
 }
 
-async fn refresh(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes) -> Result<Json<TokenOut>, ApiError> {
+async fn refresh(
+    State(st): State<AppState>,
+    ClientIp(ip): ClientIp,
+    body: Bytes,
+) -> Result<Json<TokenOut>, ApiError> {
     let b = RefreshIn::parse(&parse_json(&body))?;
     st.limiters.refresh_ip.check(&ip)?;
     let s = &st.settings;
     let t = now();
 
     let mut tx = st.pool.begin().await?;
-    let row = sqlx::query_as::<_, RefreshToken>("SELECT * FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE")
-        .bind(hash_token(&b.refresh_token))
-        .fetch_optional(&mut *tx)
-        .await?;
+    let row = sqlx::query_as::<_, RefreshToken>(
+        "SELECT * FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE",
+    )
+    .bind(hash_token(&b.refresh_token))
+    .fetch_optional(&mut *tx)
+    .await?;
     let result = match row {
         None => None,
         Some(r) if r.revoked_at.is_some() || r.expires_at < t => None,
-        Some(r) if r.used_at.is_some_and(|u| t - u > s.refresh_reuse_grace_seconds) => {
+        Some(r)
+            if r.used_at
+                .is_some_and(|u| t - u > s.refresh_reuse_grace_seconds) =>
+        {
             // A rotated token was presented again after the grace period: assume theft, kill the whole family.
             revoke_family(&mut *tx, &r.family_id, t).await?;
             None
@@ -347,10 +457,11 @@ async fn refresh(State(st): State<AppState>, ClientIp(ip): ClientIp, body: Bytes
 async fn logout(State(st): State<AppState>, body: Bytes) -> Result<StatusCode, ApiError> {
     let b = RefreshIn::parse(&parse_json(&body))?;
     let mut tx = st.pool.begin().await?;
-    let family: Option<String> = sqlx::query_scalar("SELECT family_id FROM refresh_tokens WHERE token_hash = $1")
-        .bind(hash_token(&b.refresh_token))
-        .fetch_optional(&mut *tx)
-        .await?;
+    let family: Option<String> =
+        sqlx::query_scalar("SELECT family_id FROM refresh_tokens WHERE token_hash = $1")
+            .bind(hash_token(&b.refresh_token))
+            .fetch_optional(&mut *tx)
+            .await?;
     if let Some(family) = family {
         revoke_family(&mut *tx, &family, now()).await?;
     }

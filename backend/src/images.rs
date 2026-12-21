@@ -6,9 +6,11 @@ use std::io::Cursor;
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
 use image::imageops::FilterType;
-use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageReader, Rgb, RgbImage};
 #[cfg(feature = "heif")]
 use image::RgbaImage;
+use image::{
+    DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageReader, Rgb, RgbImage,
+};
 
 /// Same guard as Pillow's `MAX_IMAGE_PIXELS` in the Python service.
 const MAX_PIXELS: u64 = 40_000_000;
@@ -34,10 +36,30 @@ pub struct Kind {
 
 pub fn kind(name: &str) -> Option<Kind> {
     Some(match name {
-        "profile" => Kind { name: "profile", column: Some(Column::Photo), max_side: 1024, png: false },
-        "cover" => Kind { name: "cover", column: Some(Column::Cover), max_side: 2048, png: false },
-        "logo" => Kind { name: "logo", column: Some(Column::Logo), max_side: 1024, png: true },
-        "label" => Kind { name: "label", column: Some(Column::Label), max_side: 1600, png: true },
+        "profile" => Kind {
+            name: "profile",
+            column: Some(Column::Photo),
+            max_side: 1024,
+            png: false,
+        },
+        "cover" => Kind {
+            name: "cover",
+            column: Some(Column::Cover),
+            max_side: 2048,
+            png: false,
+        },
+        "logo" => Kind {
+            name: "logo",
+            column: Some(Column::Logo),
+            max_side: 1024,
+            png: true,
+        },
+        "label" => Kind {
+            name: "label",
+            column: Some(Column::Label),
+            max_side: 1600,
+            png: true,
+        },
         _ => return None,
     })
 }
@@ -52,11 +74,19 @@ pub fn jpeg_orientation(data: &[u8]) -> u8 {
         };
         let r16 = |o: usize| -> Option<u16> {
             let b = t.get(o..o + 2)?;
-            Some(if le { u16::from_le_bytes([b[0], b[1]]) } else { u16::from_be_bytes([b[0], b[1]]) })
+            Some(if le {
+                u16::from_le_bytes([b[0], b[1]])
+            } else {
+                u16::from_be_bytes([b[0], b[1]])
+            })
         };
         let r32 = |o: usize| -> Option<u32> {
             let b = t.get(o..o + 4)?;
-            Some(if le { u32::from_le_bytes([b[0], b[1], b[2], b[3]]) } else { u32::from_be_bytes([b[0], b[1], b[2], b[3]]) })
+            Some(if le {
+                u32::from_le_bytes([b[0], b[1], b[2], b[3]])
+            } else {
+                u32::from_be_bytes([b[0], b[1], b[2], b[3]])
+            })
         };
         let ifd = r32(4)? as usize;
         let n = r16(ifd)? as usize;
@@ -64,7 +94,11 @@ pub fn jpeg_orientation(data: &[u8]) -> u8 {
             let e = ifd + 2 + k * 12;
             if r16(e)? == 0x0112 {
                 let v = r16(e + 8)?;
-                return if (1..=8).contains(&v) { Some(v as u8) } else { None };
+                return if (1..=8).contains(&v) {
+                    Some(v as u8)
+                } else {
+                    None
+                };
             }
         }
         None
@@ -136,7 +170,18 @@ pub fn is_heif(raw: &[u8]) -> bool {
         && &raw[4..8] == b"ftyp"
         && matches!(
             &raw[8..12],
-            b"heic" | b"heix" | b"heim" | b"heis" | b"hevc" | b"hevx" | b"hevm" | b"hevs" | b"mif1" | b"msf1" | b"avif" | b"avis"
+            b"heic"
+                | b"heix"
+                | b"heim"
+                | b"heis"
+                | b"hevc"
+                | b"hevx"
+                | b"hevm"
+                | b"hevs"
+                | b"mif1"
+                | b"msf1"
+                | b"avif"
+                | b"avis"
         )
 }
 
@@ -151,7 +196,9 @@ fn decode_heif(raw: &[u8]) -> Result<DynamicImage, ()> {
     if w == 0 || h == 0 || (w as u64) * (h as u64) > MAX_PIXELS {
         return Err(());
     }
-    let decoded = LibHeif::new().decode(&handle, ColorSpace::Rgb(RgbChroma::Rgba), None).map_err(|_| ())?;
+    let decoded = LibHeif::new()
+        .decode(&handle, ColorSpace::Rgb(RgbChroma::Rgba), None)
+        .map_err(|_| ())?;
     let planes = decoded.planes();
     let plane = planes.interleaved.ok_or(())?;
     let (w, h) = (plane.width as usize, plane.height as usize);
@@ -160,7 +207,9 @@ fn decode_heif(raw: &[u8]) -> Result<DynamicImage, ()> {
         let start = row * plane.stride;
         buf.extend_from_slice(plane.data.get(start..start + w * 4).ok_or(())?);
     }
-    RgbaImage::from_raw(w as u32, h as u32, buf).map(DynamicImage::ImageRgba8).ok_or(())
+    RgbaImage::from_raw(w as u32, h as u32, buf)
+        .map(DynamicImage::ImageRgba8)
+        .ok_or(())
 }
 
 /// Without the `heif` feature HEIC/AVIF uploads are rejected as invalid images.
@@ -184,7 +233,10 @@ pub fn process(raw: &[u8], kind: &Kind) -> Result<Vec<u8>, ()> {
         if w == 0 || h == 0 || (w as u64) * (h as u64) > MAX_PIXELS {
             return Err(());
         }
-        apply_orientation(DynamicImage::from_decoder(decoder).map_err(|_| ())?, orientation)
+        apply_orientation(
+            DynamicImage::from_decoder(decoder).map_err(|_| ())?,
+            orientation,
+        )
     };
 
     let img = if kind.png {
@@ -205,12 +257,22 @@ pub fn process(raw: &[u8], kind: &Kind) -> Result<Vec<u8>, ()> {
     if kind.png {
         let rgba = img.to_rgba8();
         PngEncoder::new_with_quality(&mut out, CompressionType::Best, PngFilter::Adaptive)
-            .write_image(rgba.as_raw(), rgba.width(), rgba.height(), ExtendedColorType::Rgba8)
+            .write_image(
+                rgba.as_raw(),
+                rgba.width(),
+                rgba.height(),
+                ExtendedColorType::Rgba8,
+            )
             .map_err(|_| ())?;
     } else {
         let rgb = img.to_rgb8();
         JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY)
-            .write_image(rgb.as_raw(), rgb.width(), rgb.height(), ExtendedColorType::Rgb8)
+            .write_image(
+                rgb.as_raw(),
+                rgb.width(),
+                rgb.height(),
+                ExtendedColorType::Rgb8,
+            )
             .map_err(|_| ())?;
     }
     Ok(out)
@@ -224,7 +286,9 @@ mod tests {
     fn png_bytes(w: u32, h: u32, px: Rgba<u8>) -> Vec<u8> {
         let img = RgbaImage::from_pixel(w, h, px);
         let mut buf = Cursor::new(Vec::new());
-        DynamicImage::ImageRgba8(img).write_to(&mut buf, ImageFormat::Png).unwrap();
+        DynamicImage::ImageRgba8(img)
+            .write_to(&mut buf, ImageFormat::Png)
+            .unwrap();
         buf.into_inner()
     }
 
@@ -236,7 +300,11 @@ mod tests {
 
     #[test]
     fn profile_is_downscaled_flattened_jpeg() {
-        let out = process(&png_bytes(3000, 1500, Rgba([255, 0, 0, 0])), &kind("profile").unwrap()).unwrap();
+        let out = process(
+            &png_bytes(3000, 1500, Rgba([255, 0, 0, 0])),
+            &kind("profile").unwrap(),
+        )
+        .unwrap();
         assert_eq!(&out[0..2], &[0xFF, 0xD8]);
         let img = image::load_from_memory(&out).unwrap();
         assert_eq!(img.width(), 1024);
@@ -248,7 +316,11 @@ mod tests {
 
     #[test]
     fn small_images_are_not_enlarged_and_logo_stays_png() {
-        let out = process(&png_bytes(40, 20, Rgba([0, 0, 255, 128])), &kind("logo").unwrap()).unwrap();
+        let out = process(
+            &png_bytes(40, 20, Rgba([0, 0, 255, 128])),
+            &kind("logo").unwrap(),
+        )
+        .unwrap();
         assert_eq!(&out[0..4], &[0x89, b'P', b'N', b'G']);
         let img = image::load_from_memory(&out).unwrap();
         assert_eq!((img.width(), img.height()), (40, 20));

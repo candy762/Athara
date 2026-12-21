@@ -18,12 +18,20 @@ pub struct Fields<'a> {
 
 impl<'a> Fields<'a> {
     pub fn new(v: &'a Value) -> Self {
-        Self { obj: v.as_object(), issues: vec![], seen: HashSet::new() }
+        Self {
+            obj: v.as_object(),
+            issues: vec![],
+            seen: HashSet::new(),
+        }
     }
 
     fn push(&mut self, field: &str, code: &str) {
         if self.seen.insert((field.to_string(), code.to_string())) {
-            self.issues.push(Issue { field: field.into(), code: code.into(), message: generic(code, field) });
+            self.issues.push(Issue {
+                field: field.into(),
+                code: code.into(),
+                message: generic(code, field),
+            });
         }
     }
 
@@ -98,7 +106,11 @@ pub struct Issues {
 impl Issues {
     pub fn push(&mut self, field: &str, code: &str) {
         if self.seen.insert((field.to_string(), code.to_string())) {
-            self.list.push(Issue { field: field.into(), code: code.into(), message: generic(code, field) });
+            self.list.push(Issue {
+                field: field.into(),
+                code: code.into(),
+                message: generic(code, field),
+            });
         }
     }
 
@@ -128,7 +140,12 @@ impl Issues {
     }
 
     /// Required `str`: missing -> REQUIRED, null/other type -> WRONG_TYPE, too long -> TOO_LONG.
-    pub fn req_str(&mut self, m: &Map<String, Value>, name: &str, max: Option<usize>) -> Option<String> {
+    pub fn req_str(
+        &mut self,
+        m: &Map<String, Value>,
+        name: &str,
+        max: Option<usize>,
+    ) -> Option<String> {
         if !m.contains_key(name) {
             self.push(name, "REQUIRED");
             return None;
@@ -137,7 +154,12 @@ impl Issues {
     }
 
     /// `Optional[str]`: missing or null -> None.
-    pub fn opt_str(&mut self, m: &Map<String, Value>, name: &str, max: Option<usize>) -> Option<String> {
+    pub fn opt_str(
+        &mut self,
+        m: &Map<String, Value>,
+        name: &str,
+        max: Option<usize>,
+    ) -> Option<String> {
         match m.get(name) {
             None | Some(Value::Null) => None,
             Some(_) => self.text(m, name, max),
@@ -145,7 +167,13 @@ impl Issues {
     }
 
     /// `str` with a default: missing -> default, null/other type -> WRONG_TYPE.
-    pub fn def_str(&mut self, m: &Map<String, Value>, name: &str, max: Option<usize>, default: &str) -> String {
+    pub fn def_str(
+        &mut self,
+        m: &Map<String, Value>,
+        name: &str,
+        max: Option<usize>,
+        default: &str,
+    ) -> String {
         if !m.contains_key(name) {
             return default.to_string();
         }
@@ -199,7 +227,11 @@ pub fn lax_int(v: &Value) -> Option<i64> {
         Value::Number(n) => n
             .as_i64()
             .or_else(|| n.as_u64().map(|_| i64::MAX))
-            .or_else(|| n.as_f64().filter(|f| f.is_finite() && f.fract() == 0.0).map(|f| f as i64)),
+            .or_else(|| {
+                n.as_f64()
+                    .filter(|f| f.is_finite() && f.fract() == 0.0)
+                    .map(|f| f as i64)
+            }),
         Value::Bool(b) => Some(i64::from(*b)),
         Value::String(s) => s.trim().parse().ok(),
         _ => None,
@@ -287,7 +319,10 @@ impl ValidateIn {
         let field = f.string("field", true, Some(32));
         let value = f.string("value", false, Some(1000));
         f.finish()?;
-        Ok(Self { field: field.unwrap_or_default(), value })
+        Ok(Self {
+            field: field.unwrap_or_default(),
+            value,
+        })
     }
 }
 
@@ -303,7 +338,10 @@ impl LoginIn {
         let identifier = f.string("identifier", true, Some(320));
         let password = f.string("password", true, Some(256));
         f.finish()?;
-        Ok(Self { identifier: identifier.unwrap_or_default(), password: password.unwrap_or_default() })
+        Ok(Self {
+            identifier: identifier.unwrap_or_default(),
+            password: password.unwrap_or_default(),
+        })
     }
 }
 
@@ -319,7 +357,10 @@ impl SocialLoginIn {
         let provider = f.string("provider", true, None);
         let id_token = f.string("idToken", true, None);
         f.finish()?;
-        Ok(Self { provider: provider.unwrap_or_default(), id_token: id_token.unwrap_or_default() })
+        Ok(Self {
+            provider: provider.unwrap_or_default(),
+            id_token: id_token.unwrap_or_default(),
+        })
     }
 }
 
@@ -383,7 +424,9 @@ impl RefreshIn {
         let mut f = Fields::new(v);
         let refresh_token = f.string("refreshToken", true, None);
         f.finish()?;
-        Ok(Self { refresh_token: refresh_token.unwrap_or_default() })
+        Ok(Self {
+            refresh_token: refresh_token.unwrap_or_default(),
+        })
     }
 }
 
@@ -397,7 +440,9 @@ impl SendCodeIn {
         let mut f = Fields::new(v);
         let phone = f.string("phone", true, Some(32));
         f.finish()?;
-        Ok(Self { phone: phone.unwrap_or_default() })
+        Ok(Self {
+            phone: phone.unwrap_or_default(),
+        })
     }
 }
 
@@ -413,7 +458,10 @@ impl VerifyIn {
         let phone = f.string("phone", true, Some(32));
         let code = f.string("code", true, Some(16));
         f.finish()?;
-        Ok(Self { phone: phone.unwrap_or_default(), code: code.unwrap_or_default() })
+        Ok(Self {
+            phone: phone.unwrap_or_default(),
+            code: code.unwrap_or_default(),
+        })
     }
 }
 
@@ -457,8 +505,15 @@ mod tests {
     fn missing_and_wrong_types() {
         let v = json!({"identifier": 5});
         let e = LoginIn::parse(&v).unwrap_err();
-        let codes: Vec<_> = e.fields.iter().map(|i| (i.field.as_str(), i.code.as_str())).collect();
-        assert_eq!(codes, vec![("identifier", "WRONG_TYPE"), ("password", "REQUIRED")]);
+        let codes: Vec<_> = e
+            .fields
+            .iter()
+            .map(|i| (i.field.as_str(), i.code.as_str()))
+            .collect();
+        assert_eq!(
+            codes,
+            vec![("identifier", "WRONG_TYPE"), ("password", "REQUIRED")]
+        );
         assert_eq!(e.message.as_deref(), Some("Invalid: identifier, password"));
     }
 

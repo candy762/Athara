@@ -6,12 +6,17 @@ use regex::Regex;
 use crate::errors::{ApiError, Issue};
 use crate::sanitize::{clean_text, MARKUP};
 
-static E164: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\+[1-9][0-9]{6,14}$").expect("valid regex"));
-static USERNAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{2,19}$").expect("valid regex"));
-static EMAIL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[^@\s]+@[^@\s]+\.[^@\s]+$").expect("valid regex"));
+static E164: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\+[1-9][0-9]{6,14}$").expect("valid regex"));
+static USERNAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{2,19}$").expect("valid regex"));
+static EMAIL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[^@\s]+@[^@\s]+\.[^@\s]+$").expect("valid regex"));
 static CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9]{6}$").expect("valid regex"));
-static ISO_DATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$").expect("valid regex"));
-static COMPACT_DATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9]{8}$").expect("valid regex"));
+static ISO_DATE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$").expect("valid regex"));
+static COMPACT_DATE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[0-9]{8}$").expect("valid regex"));
 const MIN_AGE: i32 = 13;
 const ACCOUNT_TYPES: [&str; 2] = ["PERSONAL", "PARTNER"];
 
@@ -61,7 +66,11 @@ pub fn message(field: &str, code: &str) -> String {
 }
 
 pub fn bad(field: &str, code: &str) -> Issue {
-    Issue { field: field.into(), code: code.into(), message: message(field, code) }
+    Issue {
+        field: field.into(),
+        code: code.into(),
+        message: message(field, code),
+    }
 }
 
 /// Runs several validators and gathers every problem instead of stopping at the first.
@@ -86,7 +95,9 @@ impl Collector {
     }
 
     pub fn has_any(&self, fields: &[&str]) -> bool {
-        self.issues.iter().any(|i| fields.contains(&i.field.as_str()))
+        self.issues
+            .iter()
+            .any(|i| fields.contains(&i.field.as_str()))
     }
 
     pub fn finish(self) -> Result<(), ApiError> {
@@ -98,7 +109,12 @@ impl Collector {
     }
 }
 
-fn text(value: Option<&str>, field: &str, max_len: usize, multiline: bool) -> Result<Option<String>, Issue> {
+fn text(
+    value: Option<&str>,
+    field: &str,
+    max_len: usize,
+    multiline: bool,
+) -> Result<Option<String>, Issue> {
     let Some(value) = value else { return Ok(None) };
     if MARKUP.is_match(value) {
         return Err(bad(field, "MARKUP"));
@@ -133,7 +149,9 @@ fn blank(value: Option<&str>) -> Option<&str> {
 }
 
 pub fn username(value: Option<&str>) -> Result<Option<String>, Issue> {
-    let Some(value) = blank(value) else { return Ok(None) };
+    let Some(value) = blank(value) else {
+        return Ok(None);
+    };
     let v = value.trim().to_lowercase();
     if !USERNAME.is_match(&v) {
         return Err(bad("username", "INVALID"));
@@ -142,7 +160,9 @@ pub fn username(value: Option<&str>) -> Result<Option<String>, Issue> {
 }
 
 pub fn email(value: Option<&str>) -> Result<Option<String>, Issue> {
-    let Some(value) = blank(value) else { return Ok(None) };
+    let Some(value) = blank(value) else {
+        return Ok(None);
+    };
     let v = value.trim().to_lowercase();
     if v.chars().count() > 254 || !EMAIL.is_match(&v) {
         return Err(bad("email", "INVALID"));
@@ -152,12 +172,17 @@ pub fn email(value: Option<&str>) -> Result<Option<String>, Issue> {
 
 /// `None` models a JSON null, which is the wrong type for a password.
 pub fn password(value: Option<&str>, field: &str) -> Result<String, Issue> {
-    let Some(value) = value else { return Err(bad(field, "WRONG_TYPE")) };
+    let Some(value) = value else {
+        return Err(bad(field, "WRONG_TYPE"));
+    };
     if value.is_empty() {
         return Err(bad(field, "REQUIRED"));
     }
     let len = value.chars().count();
-    if !(8..=128).contains(&len) || !value.chars().any(|c| c.is_alphabetic()) || !value.chars().any(|c| c.is_numeric()) {
+    if !(8..=128).contains(&len)
+        || !value.chars().any(|c| c.is_alphabetic())
+        || !value.chars().any(|c| c.is_numeric())
+    {
         return Err(bad(field, "WEAK"));
     }
     Ok(value.to_string())
@@ -168,7 +193,9 @@ pub fn birthday(value: Option<&str>) -> Result<Option<String>, Issue> {
 }
 
 fn birthday_on(value: Option<&str>, today: NaiveDate) -> Result<Option<String>, Issue> {
-    let Some(value) = blank(value) else { return Ok(None) };
+    let Some(value) = blank(value) else {
+        return Ok(None);
+    };
     let v = value.trim();
     // `YYYY-MM-DD`, or the compact `YYYYMMDD` that Python 3.11+ `date.fromisoformat` also accepts.
     let (y, m, day) = if ISO_DATE.is_match(v) {
@@ -197,13 +224,20 @@ fn birthday_on(value: Option<&str>, today: NaiveDate) -> Result<Option<String>, 
     Ok(Some(d.format("%Y-%m-%d").to_string()))
 }
 
-pub fn short(value: Option<&str>, field: &str, max_len: usize, multiline: bool) -> Result<Option<String>, Issue> {
+pub fn short(
+    value: Option<&str>,
+    field: &str,
+    max_len: usize,
+    multiline: bool,
+) -> Result<Option<String>, Issue> {
     text(value, field, max_len, multiline)
 }
 
 /// `None` models a JSON null.
 pub fn account_type(value: Option<&str>) -> Result<String, Issue> {
-    let Some(value) = value else { return Err(bad("accountType", "WRONG_TYPE")) };
+    let Some(value) = value else {
+        return Err(bad("accountType", "WRONG_TYPE"));
+    };
     let v = value.trim().to_uppercase();
     if !ACCOUNT_TYPES.contains(&v.as_str()) {
         return Err(bad("accountType", "INVALID"));
@@ -235,7 +269,10 @@ mod tests {
 
     #[test]
     fn phone_numbers() {
-        assert_eq!(e164(Some(" +639171234567 "), "identifier").unwrap(), "+639171234567");
+        assert_eq!(
+            e164(Some(" +639171234567 "), "identifier").unwrap(),
+            "+639171234567"
+        );
         assert_eq!(code_of(e164(Some("09171234567"), "identifier")), "INVALID");
         assert_eq!(code_of(e164(None, "identifier")), "REQUIRED");
     }
@@ -258,11 +295,17 @@ mod tests {
     #[test]
     fn birthdays() {
         let today = NaiveDate::from_ymd_opt(2026, 6, 15).unwrap();
-        assert_eq!(birthday_on(Some("2000-01-31"), today).unwrap(), Some("2000-01-31".into()));
+        assert_eq!(
+            birthday_on(Some("2000-01-31"), today).unwrap(),
+            Some("2000-01-31".into())
+        );
         assert_eq!(code_of(birthday_on(Some("2020-01-01"), today)), "UNDERAGE");
         assert_eq!(code_of(birthday_on(Some("2027-01-01"), today)), "INVALID");
         assert_eq!(code_of(birthday_on(Some("2000-02-30"), today)), "INVALID");
-        assert_eq!(birthday_on(Some("20000131"), today).unwrap(), Some("2000-01-31".into()));
+        assert_eq!(
+            birthday_on(Some("20000131"), today).unwrap(),
+            Some("2000-01-31".into())
+        );
         assert_eq!(code_of(birthday_on(Some("20000230"), today)), "INVALID");
         assert_eq!(code_of(birthday_on(Some("2000013"), today)), "INVALID");
         assert_eq!(code_of(birthday_on(Some("1899-12-31"), today)), "INVALID");
@@ -270,8 +313,14 @@ mod tests {
 
     #[test]
     fn messages() {
-        assert_eq!(message("identifier", "TAKEN"), "Phone number is already in use.");
-        assert_eq!(message("password", "WEAK"), "Use 8-128 characters with at least one letter and one number.");
+        assert_eq!(
+            message("identifier", "TAKEN"),
+            "Phone number is already in use."
+        );
+        assert_eq!(
+            message("password", "WEAK"),
+            "Use 8-128 characters with at least one letter and one number."
+        );
     }
 
     #[test]

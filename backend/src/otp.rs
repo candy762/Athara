@@ -43,7 +43,10 @@ impl GlobeLabsSender {
             .map_err(|e| format!("cannot build the Globe Labs HTTP client: {e}"))?;
         Ok(Self {
             client,
-            url: format!("{}/smsmessaging/v1/outbound/{}/requests", s.globelabs_base_url, s.globelabs_shortcode),
+            url: format!(
+                "{}/smsmessaging/v1/outbound/{}/requests",
+                s.globelabs_base_url, s.globelabs_shortcode
+            ),
             shortcode: s.globelabs_shortcode.clone(),
             access_token: s.globelabs_access_token.clone(),
         })
@@ -75,7 +78,10 @@ impl OtpSender for GlobeLabsSender {
                 req = req.query(&[("access_token", token.as_str())]);
             }
             // `without_url`: the URL carries the access token and must not end up in logs.
-            let res = req.send().await.map_err(|e| format!("Globe Labs request failed: {}", e.without_url()))?;
+            let res = req
+                .send()
+                .await
+                .map_err(|e| format!("Globe Labs request failed: {}", e.without_url()))?;
             let status = res.status();
             if status.is_success() {
                 return Ok(());
@@ -93,7 +99,9 @@ pub fn build_sender(s: &Settings) -> Result<Arc<dyn OtpSender>, String> {
     }
     if s.otp_sender == "console" {
         if s.is_production() {
-            return Err("OTP_SENDER=console is not allowed in production: use OTP_SENDER=globelabs".into());
+            return Err(
+                "OTP_SENDER=console is not allowed in production: use OTP_SENDER=globelabs".into(),
+            );
         }
         return Ok(Arc::new(ConsoleOtpSender));
     }
@@ -115,7 +123,10 @@ mod tests {
         let v = globelabs_payload("1234", "+639171234567", "hi");
         assert_eq!(v["outboundSMSMessageRequest"]["senderAddress"], "1234");
         assert_eq!(v["outboundSMSMessageRequest"]["address"], "+639171234567");
-        assert_eq!(v["outboundSMSMessageRequest"]["outboundSMSTextMessage"]["message"], "hi");
+        assert_eq!(
+            v["outboundSMSMessageRequest"]["outboundSMSTextMessage"]["message"],
+            "hi"
+        );
     }
 
     #[test]

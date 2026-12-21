@@ -1,6 +1,5 @@
 //! Athara backend: `/v1/auth`, `/v1/me`, `/v1/sync`, `/v1/wallet`, `/v1/proximity`, `/v1/partner` and `/v1/feed`/`/v1/posts` (Axum + sqlx + PostgreSQL).
 
-pub mod partner;
 pub mod config;
 pub mod db;
 pub mod deps;
@@ -9,6 +8,7 @@ pub mod google;
 pub mod images;
 pub mod models;
 pub mod otp;
+pub mod partner;
 pub mod payments;
 pub mod phone;
 pub mod posts;
@@ -38,7 +38,9 @@ use crate::deps::AppState;
 use crate::errors::ApiError;
 
 async fn health(State(st): State<AppState>) -> Result<Json<Value>, ApiError> {
-    sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&st.pool).await?;
+    sqlx::query_scalar::<_, i32>("SELECT 1")
+        .fetch_one(&st.pool)
+        .await?;
     Ok(Json(json!({"status": "ok"})))
 }
 

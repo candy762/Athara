@@ -37,10 +37,17 @@ fn valid_id(s: &str) -> bool {
     (1..=64).contains(&n) && body.chars().all(|c| (c as u32) >= 0x20 && c as u32 != 0x7f)
 }
 
-fn text(d: &Map<String, Value>, key: &str, required: bool, max_len: usize) -> Result<Option<String>, Invalid> {
+fn text(
+    d: &Map<String, Value>,
+    key: &str,
+    required: bool,
+    max_len: usize,
+) -> Result<Option<String>, Invalid> {
     let s = match d.get(key) {
         None | Some(Value::Null) => return if required { Err(Invalid) } else { Ok(None) },
-        Some(Value::String(s)) if s.is_empty() => return if required { Err(Invalid) } else { Ok(None) },
+        Some(Value::String(s)) if s.is_empty() => {
+            return if required { Err(Invalid) } else { Ok(None) }
+        }
         Some(Value::String(s)) => s,
         Some(_) => return Err(Invalid),
     };
@@ -56,7 +63,9 @@ fn text(d: &Map<String, Value>, key: &str, required: bool, max_len: usize) -> Re
 
 /// `YYYY-MM-DD`, a real calendar date (years 0001-9999).
 fn date(d: &Map<String, Value>, key: &str) -> Result<String, Invalid> {
-    let Some(Value::String(s)) = d.get(key) else { return Err(Invalid) };
+    let Some(Value::String(s)) = d.get(key) else {
+        return Err(Invalid);
+    };
     let b = s.as_bytes();
     if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
         return Err(Invalid);
@@ -82,7 +91,10 @@ fn put(out: &mut Map<String, Value>, key: &str, v: Option<String>) {
 }
 
 /// Validates and normalises `data` for a resource; unknown keys are dropped. `None` (JSON null) is invalid.
-pub fn validate(resource: &str, data: Option<&Map<String, Value>>) -> Result<Map<String, Value>, Invalid> {
+pub fn validate(
+    resource: &str,
+    data: Option<&Map<String, Value>>,
+) -> Result<Map<String, Value>, Invalid> {
     let d = data.ok_or(Invalid)?;
     let mut out = Map::new();
     match resource {
@@ -98,7 +110,11 @@ pub fn validate(resource: &str, data: Option<&Map<String, Value>>) -> Result<Map
         _ => return Err(Invalid),
     }
     // Python measures json.dumps(...) (ASCII-escaped); field limits above already keep us far below this.
-    if serde_json::to_string(&out).map(|s| s.len()).unwrap_or(usize::MAX) > MAX_DATA_BYTES {
+    if serde_json::to_string(&out)
+        .map(|s| s.len())
+        .unwrap_or(usize::MAX)
+        > MAX_DATA_BYTES
+    {
         return Err(Invalid);
     }
     Ok(out)
@@ -128,14 +144,18 @@ fn record(r: &Row) -> Value {
 
 /// Serialises all writers (one global counter row), so `seq` is gap-free in commit order.
 async fn lock_writers(conn: &mut PgConnection) -> Result<(), sqlx::Error> {
-    sqlx::query_scalar::<_, i64>("SELECT value FROM sync_counter WHERE id = 1 FOR UPDATE").fetch_one(conn).await?;
+    sqlx::query_scalar::<_, i64>("SELECT value FROM sync_counter WHERE id = 1 FOR UPDATE")
+        .fetch_one(conn)
+        .await?;
     Ok(())
 }
 
 async fn next_seq(conn: &mut PgConnection) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar::<_, i64>("UPDATE sync_counter SET value = value + 1 WHERE id = 1 RETURNING value")
-        .fetch_one(conn)
-        .await
+    sqlx::query_scalar::<_, i64>(
+        "UPDATE sync_counter SET value = value + 1 WHERE id = 1 RETURNING value",
+    )
+    .fetch_one(conn)
+    .await
 }
 
 async fn find(
@@ -149,15 +169,23 @@ async fn find(
         Some(s) => ("server_id", s),
         None => ("client_id", client_id),
     };
-    sqlx::query_as::<_, Row>(&format!("SELECT {COLS} FROM sync_records WHERE owner_id = $1 AND resource = $2 AND {col} = $3"))
-        .bind(owner)
-        .bind(resource)
-        .bind(key)
-        .fetch_optional(conn)
-        .await
+    sqlx::query_as::<_, Row>(&format!(
+        "SELECT {COLS} FROM sync_records WHERE owner_id = $1 AND resource = $2 AND {col} = $3"
+    ))
+    .bind(owner)
+    .bind(resource)
+    .bind(key)
+    .fetch_optional(conn)
+    .await
 }
 
-async fn insert(conn: &mut PgConnection, owner: &str, resource: &str, client_id: &str, data: Map<String, Value>) -> Result<Row, sqlx::Error> {
+async fn insert(
+    conn: &mut PgConnection,
+    owner: &str,
+    resource: &str,
+    client_id: &str,
+    data: Map<String, Value>,
+) -> Result<Row, sqlx::Error> {
     let seq = next_seq(&mut *conn).await?;
     sqlx::query_as::<_, Row>(&format!(
         "INSERT INTO sync_records (server_id, owner_id, resource, client_id, version, deleted, data, seq, updated_at) \
@@ -174,7 +202,11 @@ async fn insert(conn: &mut PgConnection, owner: &str, resource: &str, client_id:
     .await
 }
 
-async fn update(conn: &mut PgConnection, server_id: &str, data: Map<String, Value>) -> Result<Row, sqlx::Error> {
+async fn update(
+    conn: &mut PgConnection,
+    server_id: &str,
+    data: Map<String, Value>,
+) -> Result<Row, sqlx::Error> {
     let seq = next_seq(&mut *conn).await?;
     sqlx::query_as::<_, Row>(&format!(
         "UPDATE sync_records SET data = $1, version = version + 1, seq = $2, updated_at = $3 WHERE server_id = $4 RETURNING {COLS}"
@@ -209,12 +241,20 @@ fn result(client_id: &str, status: &str, row: Option<&Row>) -> Value {
 }
 
 /// Applies one mutation inside the caller's transaction. Statuses: applied, conflict, gone, rejected.
-pub async fn apply_mutation(conn: &mut PgConnection, owner: &str, resource: &str, m: &Mutation) -> Result<Value, sqlx::Error> {
+pub async fn apply_mutation(
+    conn: &mut PgConnection,
+    owner: &str,
+    resource: &str,
+    m: &Mutation,
+) -> Result<Value, sqlx::Error> {
     let cid = m.client_id.as_str();
     if !valid_id(cid) || !matches!(m.op.as_str(), "upsert" | "delete") {
         return Ok(result(cid, "rejected", None));
     }
-    if m.server_id.as_deref().is_some_and(|s| !s.is_empty() && !valid_id(s)) {
+    if m.server_id
+        .as_deref()
+        .is_some_and(|s| !s.is_empty() && !valid_id(s))
+    {
         return Ok(result(cid, "rejected", None));
     }
 
@@ -225,7 +265,9 @@ pub async fn apply_mutation(conn: &mut PgConnection, owner: &str, resource: &str
     let retry_of_create = server_id.is_none() && row.as_ref().is_some_and(|r| r.client_id == cid);
 
     if m.op == "delete" {
-        let Some(row) = row else { return Ok(result(cid, "gone", None)) };
+        let Some(row) = row else {
+            return Ok(result(cid, "gone", None));
+        };
         if row.deleted {
             return Ok(result(cid, "applied", Some(&row)));
         }
@@ -236,7 +278,9 @@ pub async fn apply_mutation(conn: &mut PgConnection, owner: &str, resource: &str
         return Ok(result(cid, "conflict", Some(&row)));
     }
 
-    let Ok(data) = validate(resource, m.data.as_ref()) else { return Ok(result(cid, "rejected", None)) };
+    let Ok(data) = validate(resource, m.data.as_ref()) else {
+        return Ok(result(cid, "rejected", None));
+    };
 
     let Some(row) = row else {
         if server_id.is_some() {
@@ -259,7 +303,13 @@ pub async fn apply_mutation(conn: &mut PgConnection, owner: &str, resource: &str
 }
 
 /// Records of `resource` changed after cursor `since`, oldest first.
-pub async fn pull(conn: &mut PgConnection, owner: &str, resource: &str, since: Option<i64>, limit: i64) -> Result<Value, sqlx::Error> {
+pub async fn pull(
+    conn: &mut PgConnection,
+    owner: &str,
+    resource: &str,
+    since: Option<i64>,
+    limit: i64,
+) -> Result<Value, sqlx::Error> {
     let limit = limit.clamp(1, MAX_PULL_LIMIT);
     let start = since.unwrap_or(0);
     let mut rows = sqlx::query_as::<_, Row>(&format!(
@@ -282,9 +332,15 @@ pub async fn pull(conn: &mut PgConnection, owner: &str, resource: &str, since: O
 }
 
 /// Deletes tombstones older than `retention_days`; returns how many were removed.
-pub async fn purge_tombstones(pool: &sqlx::PgPool, retention_days: i64) -> Result<u64, sqlx::Error> {
+pub async fn purge_tombstones(
+    pool: &sqlx::PgPool,
+    retention_days: i64,
+) -> Result<u64, sqlx::Error> {
     let cutoff = now() - retention_days * 86400;
-    let res = sqlx::query("DELETE FROM sync_records WHERE deleted IS TRUE AND updated_at < $1").bind(cutoff).execute(pool).await?;
+    let res = sqlx::query("DELETE FROM sync_records WHERE deleted IS TRUE AND updated_at < $1")
+        .bind(cutoff)
+        .execute(pool)
+        .await?;
     Ok(res.rows_affected())
 }
 
@@ -310,24 +366,46 @@ mod tests {
     #[test]
     fn members_clean_and_drop_unknown() {
         let d = obj(json!({"name": "  Ana   Cruz ", "role": "", "extra": 1}));
-        assert_eq!(validate("members", Some(&d)).unwrap(), obj(json!({"name": "Ana Cruz"})));
+        assert_eq!(
+            validate("members", Some(&d)).unwrap(),
+            obj(json!({"name": "Ana Cruz"}))
+        );
     }
 
     #[test]
     fn rejects_markup_missing_and_non_strings() {
-        assert_eq!(validate("teams", Some(&obj(json!({"name": "<b>x"})))), Err(Invalid));
+        assert_eq!(
+            validate("teams", Some(&obj(json!({"name": "<b>x"})))),
+            Err(Invalid)
+        );
         assert_eq!(validate("teams", Some(&obj(json!({})))), Err(Invalid));
-        assert_eq!(validate("teams", Some(&obj(json!({"name": 5})))), Err(Invalid));
+        assert_eq!(
+            validate("teams", Some(&obj(json!({"name": 5})))),
+            Err(Invalid)
+        );
         assert_eq!(validate("teams", None), Err(Invalid));
-        assert_eq!(validate("teams", Some(&obj(json!({"name": "x".repeat(101)})))), Err(Invalid));
+        assert_eq!(
+            validate("teams", Some(&obj(json!({"name": "x".repeat(101)})))),
+            Err(Invalid)
+        );
     }
 
     #[test]
     fn event_dates() {
         let ok = obj(json!({"title": "Meet", "date": "2026-02-28"}));
         assert!(validate("events", Some(&ok)).is_ok());
-        for bad in ["2026-02-30", "2026-2-28", "20260228", "0000-01-01", "2026-13-01"] {
-            assert_eq!(validate("events", Some(&obj(json!({"title": "t", "date": bad})))), Err(Invalid), "{bad}");
+        for bad in [
+            "2026-02-30",
+            "2026-2-28",
+            "20260228",
+            "0000-01-01",
+            "2026-13-01",
+        ] {
+            assert_eq!(
+                validate("events", Some(&obj(json!({"title": "t", "date": bad})))),
+                Err(Invalid),
+                "{bad}"
+            );
         }
     }
 

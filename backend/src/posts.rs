@@ -17,13 +17,13 @@ use serde_json::{json, Map, Value};
 use sqlx::{PgConnection, PgPool};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-use crate::partner::require_partner;
 use crate::config::Settings;
 use crate::db::now;
 use crate::deps::AppState;
 use crate::errors::ApiError;
 use crate::images::{self, Kind};
 use crate::models::User;
+use crate::partner::require_partner;
 use crate::storage::Storage;
 use crate::validators::{self as v, bad};
 
@@ -33,7 +33,12 @@ const CAPTION_READ_CAP: usize = 64 * 1024;
 /// Longest place name / location text, and how many places one post can list.
 pub const LOCATION_MAX: usize = 120;
 pub const PLACES_MAX: usize = 10;
-const POST_IMAGE: Kind = Kind { name: "post", column: None, max_side: 2048, png: false };
+const POST_IMAGE: Kind = Kind {
+    name: "post",
+    column: None,
+    max_side: 2048,
+    png: false,
+};
 
 fn new_id() -> String {
     uuid::Uuid::new_v4().simple().to_string()
@@ -69,13 +74,20 @@ fn ext_of(mime: &str) -> Option<&'static str> {
 
 pub fn media_key(partner_id: &str, post_id: &str, media_id: &str, mime: &str) -> Option<String> {
     let ext = ext_of(mime)?;
-    Some(format!("{}{media_id}.{ext}", post_prefix(partner_id, post_id)))
+    Some(format!(
+        "{}{media_id}.{ext}",
+        post_prefix(partner_id, post_id)
+    ))
 }
 
 /// Container type of a video by its first bytes: `(extension, mime)`.
 fn sniff_video(head: &[u8]) -> Option<(&'static str, &'static str)> {
     if head.len() >= 12 && &head[4..8] == b"ftyp" {
-        return Some(if &head[8..12] == b"qt  " { ("mov", "video/quicktime") } else { ("mp4", "video/mp4") });
+        return Some(if &head[8..12] == b"qt  " {
+            ("mov", "video/quicktime")
+        } else {
+            ("mp4", "video/mp4")
+        });
     }
     if head.len() >= 4 && head[..4] == [0x1A, 0x45, 0xDF, 0xA3] {
         return Some(("webm", "video/webm"));
@@ -104,12 +116,22 @@ pub struct PostPlaces {
 
 impl PostPlaces {
     /// From a database row: the stored `places` column is a JSON array (anything else counts as empty).
-    fn from_row(location: Option<String>, latitude: Option<f64>, longitude: Option<f64>, places: Value) -> Self {
+    fn from_row(
+        location: Option<String>,
+        latitude: Option<f64>,
+        longitude: Option<f64>,
+        places: Value,
+    ) -> Self {
         let places = match places {
             Value::Array(items) => items,
             _ => Vec::new(),
         };
-        PostPlaces { location, latitude, longitude, places }
+        PostPlaces {
+            location,
+            latitude,
+            longitude,
+            places,
+        }
     }
 
     /// Validates what the app sent. `places` is a JSON array of `{name, latitude, longitude}` (at most `PLACES_MAX`);
@@ -124,10 +146,19 @@ impl PostPlaces {
                 let mut out = Vec::with_capacity(items.len());
                 for item in items {
                     let name = item.get("name").and_then(Value::as_str);
-                    let name = v::short(name, "places", LOCATION_MAX, false)?.ok_or_else(|| bad("places", "INVALID"))?;
-                    let lat = item.get("latitude").and_then(Value::as_f64).filter(|n| n.is_finite() && (-90.0..=90.0).contains(n));
-                    let lng = item.get("longitude").and_then(Value::as_f64).filter(|n| n.is_finite() && (-180.0..=180.0).contains(n));
-                    let (Some(lat), Some(lng)) = (lat, lng) else { return Err(bad("places", "INVALID").into()) };
+                    let name = v::short(name, "places", LOCATION_MAX, false)?
+                        .ok_or_else(|| bad("places", "INVALID"))?;
+                    let lat = item
+                        .get("latitude")
+                        .and_then(Value::as_f64)
+                        .filter(|n| n.is_finite() && (-90.0..=90.0).contains(n));
+                    let lng = item
+                        .get("longitude")
+                        .and_then(Value::as_f64)
+                        .filter(|n| n.is_finite() && (-180.0..=180.0).contains(n));
+                    let (Some(lat), Some(lng)) = (lat, lng) else {
+                        return Err(bad("places", "INVALID").into());
+                    };
                     out.push(json!({"name": name, "latitude": lat, "longitude": lng}));
                 }
                 out
@@ -143,7 +174,12 @@ impl PostPlaces {
             });
         }
         let location = v::short(location_raw, "location", LOCATION_MAX, false)?;
-        Ok(PostPlaces { location, latitude: None, longitude: None, places })
+        Ok(PostPlaces {
+            location,
+            latitude: None,
+            longitude: None,
+            places,
+        })
     }
 }
 
@@ -160,7 +196,13 @@ struct Author {
 }
 
 /// `keep_nulls` mirrors the Python response models: the feed sends explicit nulls, the other endpoints leave them out.
-fn post_json(s: &Settings, post: &PostRow, media: &[MediaItem], author: Option<&Author>, keep_nulls: bool) -> Value {
+fn post_json(
+    s: &Settings,
+    post: &PostRow,
+    media: &[MediaItem],
+    author: Option<&Author>,
+    keep_nulls: bool,
+) -> Value {
     let mut out = Map::new();
     out.insert("id".into(), json!(post.id));
     match &post.caption {
@@ -201,13 +243,20 @@ fn post_json(s: &Settings, post: &PostRow, media: &[MediaItem], author: Option<&
     if let Some(a) = author {
         // The place picked for this post wins over the partner's profile location.
         let location = place.location.clone().or_else(|| a.location.clone());
-        out.insert("author".into(), json!({"id": a.id, "name": a.name, "location": location, "logoUrl": a.logo_url}));
+        out.insert(
+            "author".into(),
+            json!({"id": a.id, "name": a.name, "location": location, "logoUrl": a.logo_url}),
+        );
     }
     Value::Object(out)
 }
 
-async fn media_for(conn: &mut PgConnection, post_ids: &[String]) -> Result<HashMap<String, Vec<MediaItem>>, sqlx::Error> {
-    let mut by_post: HashMap<String, Vec<MediaItem>> = post_ids.iter().map(|id| (id.clone(), Vec::new())).collect();
+async fn media_for(
+    conn: &mut PgConnection,
+    post_ids: &[String],
+) -> Result<HashMap<String, Vec<MediaItem>>, sqlx::Error> {
+    let mut by_post: HashMap<String, Vec<MediaItem>> =
+        post_ids.iter().map(|id| (id.clone(), Vec::new())).collect();
     if post_ids.is_empty() {
         return Ok(by_post);
     }
@@ -217,7 +266,10 @@ async fn media_for(conn: &mut PgConnection, post_ids: &[String]) -> Result<HashM
             .fetch_all(conn)
             .await?;
     for (post_id, id, kind) in rows {
-        by_post.entry(post_id).or_default().push(MediaItem { id, kind });
+        by_post
+            .entry(post_id)
+            .or_default()
+            .push(MediaItem { id, kind });
     }
     Ok(by_post)
 }
@@ -226,7 +278,12 @@ async fn media_for(conn: &mut PgConnection, post_ids: &[String]) -> Result<HashM
 // Reading
 
 /// The partner's own newest posts.
-pub async fn recent(pool: &PgPool, user: &User, s: &Settings, limit: i64) -> Result<Value, ApiError> {
+pub async fn recent(
+    pool: &PgPool,
+    user: &User,
+    s: &Settings,
+    limit: i64,
+) -> Result<Value, ApiError> {
     require_partner(user)?;
     let mut conn = pool.acquire().await?;
     let rows: Vec<(String, Option<String>, i64, Option<String>, Option<f64>, Option<f64>, Value)> = sqlx::query_as(
@@ -240,11 +297,24 @@ pub async fn recent(pool: &PgPool, user: &User, s: &Settings, limit: i64) -> Res
     let mut media = media_for(&mut conn, &ids).await?;
     let posts: Vec<Value> = rows
         .into_iter()
-        .map(|(id, caption, created_at, location, latitude, longitude, places)| {
-            let items = media.remove(&id).unwrap_or_default();
-            let place = PostPlaces::from_row(location, latitude, longitude, places);
-            post_json(s, &PostRow { id, caption, created_at, place }, &items, None, false)
-        })
+        .map(
+            |(id, caption, created_at, location, latitude, longitude, places)| {
+                let items = media.remove(&id).unwrap_or_default();
+                let place = PostPlaces::from_row(location, latitude, longitude, places);
+                post_json(
+                    s,
+                    &PostRow {
+                        id,
+                        caption,
+                        created_at,
+                        place,
+                    },
+                    &items,
+                    None,
+                    false,
+                )
+            },
+        )
         .collect();
     Ok(json!({ "posts": posts }))
 }
@@ -252,7 +322,9 @@ pub async fn recent(pool: &PgPool, user: &User, s: &Settings, limit: i64) -> Res
 /// `<created_at>-<post id>`; the id is alphanumeric, so the first `-` splits it unambiguously.
 fn parse_cursor(value: Option<&str>) -> Result<Option<(i64, String)>, ApiError> {
     let invalid = || ApiError::new(400, "INVALID_CURSOR");
-    let Some(value) = value.filter(|v| !v.is_empty()) else { return Ok(None) };
+    let Some(value) = value.filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
     let (created, post_id) = value.split_once('-').ok_or_else(invalid)?;
     if created.is_empty()
         || created.len() > 12
@@ -262,7 +334,10 @@ fn parse_cursor(value: Option<&str>) -> Result<Option<(i64, String)>, ApiError> 
     {
         return Err(invalid());
     }
-    Ok(Some((created.parse().map_err(|_| invalid())?, post_id.to_string())))
+    Ok(Some((
+        created.parse().map_err(|_| invalid())?,
+        post_id.to_string(),
+    )))
 }
 
 /// Replaces the caption of one of the partner's own posts (`None` clears it). A post must keep a caption or media.
@@ -286,8 +361,11 @@ pub async fn update_caption(
             .fetch_optional(&mut *conn)
             .await?;
     // Someone else's post looks the same as a missing one.
-    let Some((created_at, location, latitude, longitude, places)) = row else { return Err(ApiError::new(404, "NOT_FOUND")) };
-    let place = place.unwrap_or_else(|| PostPlaces::from_row(location, latitude, longitude, places));
+    let Some((created_at, location, latitude, longitude, places)) = row else {
+        return Err(ApiError::new(404, "NOT_FOUND"));
+    };
+    let place =
+        place.unwrap_or_else(|| PostPlaces::from_row(location, latitude, longitude, places));
     let mut media = media_for(&mut conn, &[post_id.to_string()]).await?;
     let items = media.remove(post_id).unwrap_or_default();
     if caption.is_none() && items.is_empty() {
@@ -303,46 +381,119 @@ pub async fn update_caption(
         .bind(&user.id)
         .execute(&mut *conn)
         .await?;
-    Ok(post_json(s, &PostRow { id: post_id.to_string(), caption, created_at, place }, &items, None, false))
+    Ok(post_json(
+        s,
+        &PostRow {
+            id: post_id.to_string(),
+            caption,
+            created_at,
+            place,
+        },
+        &items,
+        None,
+        false,
+    ))
 }
 
 /// Newest posts from every partner, for the personal app. Keyset-paginated by `(created_at, id)`.
-pub async fn feed(pool: &PgPool, s: &Settings, limit: i64, before: Option<&str>) -> Result<Value, ApiError> {
+pub async fn feed(
+    pool: &PgPool,
+    s: &Settings,
+    limit: i64,
+    before: Option<&str>,
+) -> Result<Value, ApiError> {
     let cursor = parse_cursor(before)?;
     let mut conn = pool.acquire().await?;
     const HEAD: &str = "SELECT p.id, p.caption, p.created_at, u.id, u.display_name, u.location, u.logo_etag, p.location, p.latitude, p.longitude, p.places FROM posts p JOIN users u ON u.id = p.partner_id";
     const TAIL: &str = "ORDER BY p.created_at DESC, p.id DESC";
-    type Row = (String, Option<String>, i64, String, String, Option<String>, Option<String>, Option<String>, Option<f64>, Option<f64>, Value);
+    type Row = (
+        String,
+        Option<String>,
+        i64,
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<f64>,
+        Option<f64>,
+        Value,
+    );
     let mut rows: Vec<Row> = match &cursor {
         Some((created, id)) => {
-            sqlx::query_as(&format!("{HEAD} WHERE p.created_at < $1 OR (p.created_at = $1 AND p.id < $2) {TAIL} LIMIT $3"))
-                .bind(created)
-                .bind(id)
+            sqlx::query_as(&format!(
+            "{HEAD} WHERE p.created_at < $1 OR (p.created_at = $1 AND p.id < $2) {TAIL} LIMIT $3"
+        ))
+            .bind(created)
+            .bind(id)
+            .bind(limit + 1)
+            .fetch_all(&mut *conn)
+            .await?
+        }
+        None => {
+            sqlx::query_as(&format!("{HEAD} {TAIL} LIMIT $1"))
                 .bind(limit + 1)
                 .fetch_all(&mut *conn)
                 .await?
         }
-        None => sqlx::query_as(&format!("{HEAD} {TAIL} LIMIT $1")).bind(limit + 1).fetch_all(&mut *conn).await?,
     };
     let more = rows.len() as i64 > limit;
     rows.truncate(limit as usize);
     let ids: Vec<String> = rows.iter().map(|r| r.0.clone()).collect();
     let mut media = media_for(&mut conn, &ids).await?;
-    let next_cursor = if more { rows.last().map(|r| format!("{}-{}", r.2, r.0)) } else { None };
+    let next_cursor = if more {
+        rows.last().map(|r| format!("{}-{}", r.2, r.0))
+    } else {
+        None
+    };
     let posts: Vec<Value> = rows
         .into_iter()
-        .map(|(id, caption, created_at, author_id, name, location, logo_etag, post_location, latitude, longitude, places)| {
-            let items = media.remove(&id).unwrap_or_default();
-            let logo_url = crate::users::partner_logo_url(s, &author_id, logo_etag.as_deref());
-            let place = PostPlaces::from_row(post_location, latitude, longitude, places);
-            post_json(s, &PostRow { id, caption, created_at, place }, &items, Some(&Author { id: author_id, name, location, logo_url }), true)
-        })
+        .map(
+            |(
+                id,
+                caption,
+                created_at,
+                author_id,
+                name,
+                location,
+                logo_etag,
+                post_location,
+                latitude,
+                longitude,
+                places,
+            )| {
+                let items = media.remove(&id).unwrap_or_default();
+                let logo_url = crate::users::partner_logo_url(s, &author_id, logo_etag.as_deref());
+                let place = PostPlaces::from_row(post_location, latitude, longitude, places);
+                post_json(
+                    s,
+                    &PostRow {
+                        id,
+                        caption,
+                        created_at,
+                        place,
+                    },
+                    &items,
+                    Some(&Author {
+                        id: author_id,
+                        name,
+                        location,
+                        logo_url,
+                    }),
+                    true,
+                )
+            },
+        )
         .collect();
     Ok(json!({"posts": posts, "nextCursor": next_cursor}))
 }
 
 /// `(partner id, mime)` of a media file, if the post/media pair exists.
-pub async fn find_media(pool: &PgPool, post_id: &str, media_id: &str) -> Result<Option<(String, String)>, sqlx::Error> {
+pub async fn find_media(
+    pool: &PgPool,
+    post_id: &str,
+    media_id: &str,
+) -> Result<Option<(String, String)>, sqlx::Error> {
     sqlx::query_as(
         "SELECT p.partner_id, m.mime FROM posts p JOIN post_media m ON m.post_id = p.id WHERE p.id = $1 AND m.id = $2",
     )
@@ -399,10 +550,28 @@ async fn read_caption(field: &mut Field<'_>) -> Result<String, ApiError> {
 /// Validates one spooled upload and stores the final object under `prefix`.
 async fn finalize(p: &Spooled, prefix: &str, st: &AppState) -> Result<Stored, ApiError> {
     let mut head = Vec::with_capacity(16);
-    tokio::fs::File::open(&p.path).await.map_err(io_error)?.take(16).read_to_end(&mut head).await.map_err(io_error)?;
+    tokio::fs::File::open(&p.path)
+        .await
+        .map_err(io_error)?
+        .take(16)
+        .read_to_end(&mut head)
+        .await
+        .map_err(io_error)?;
     if let Some((ext, mime)) = sniff_video(&head) {
-        st.storage.put_file(&format!("{prefix}{}.{ext}", p.id), &p.path, p.size as u64, mime).await?;
-        return Ok(Stored { id: p.id.clone(), kind: "VIDEO", mime, size: p.size });
+        st.storage
+            .put_file(
+                &format!("{prefix}{}.{ext}", p.id),
+                &p.path,
+                p.size as u64,
+                mime,
+            )
+            .await?;
+        return Ok(Stored {
+            id: p.id.clone(),
+            kind: "VIDEO",
+            mime,
+            size: p.size,
+        });
     }
     if p.size > st.settings.max_photo_bytes {
         return Err(ApiError::new(413, "PAYLOAD_TOO_LARGE"));
@@ -413,8 +582,15 @@ async fn finalize(p: &Spooled, prefix: &str, st: &AppState) -> Result<Stored, Ap
         .map_err(|_| ApiError::internal())?
         .map_err(|_| ApiError::new(400, "INVALID_MEDIA"))?;
     let size = jpeg.len();
-    st.storage.put(&format!("{prefix}{}.jpg", p.id), jpeg, "image/jpeg").await?;
-    Ok(Stored { id: p.id.clone(), kind: "IMAGE", mime: "image/jpeg", size })
+    st.storage
+        .put(&format!("{prefix}{}.jpg", p.id), jpeg, "image/jpeg")
+        .await?;
+    Ok(Stored {
+        id: p.id.clone(),
+        kind: "IMAGE",
+        mime: "image/jpeg",
+        size,
+    })
 }
 
 async fn insert_post(
@@ -456,7 +632,11 @@ async fn insert_post(
 /// multipart/form-data: optional `caption`, optional `places` (JSON array of `{name, latitude, longitude}`, first = main) or a
 /// plain `location` text, plus up to `MAX_POST_MEDIA` `media` files (images or videos, in order).
 /// `multipart` is `None` when the request was not multipart at all (treated like an empty form).
-pub async fn create_post(st: &AppState, user: &User, multipart: Option<Multipart>) -> Result<Value, ApiError> {
+pub async fn create_post(
+    st: &AppState,
+    user: &User,
+    multipart: Option<Multipart>,
+) -> Result<Value, ApiError> {
     require_partner(user)?;
     let s = &*st.settings;
     let post_id = new_id();
@@ -464,12 +644,21 @@ pub async fn create_post(st: &AppState, user: &User, multipart: Option<Multipart
     let result = build(st, user, &post_id, &folder, multipart).await;
     let _ = tokio::fs::remove_dir_all(&folder).await;
     if result.is_err() {
-        let _ = st.storage.delete_prefix(&post_prefix(&user.id, &post_id)).await;
+        let _ = st
+            .storage
+            .delete_prefix(&post_prefix(&user.id, &post_id))
+            .await;
     }
     result
 }
 
-async fn build(st: &AppState, user: &User, post_id: &str, folder: &Path, multipart: Option<Multipart>) -> Result<Value, ApiError> {
+async fn build(
+    st: &AppState,
+    user: &User,
+    post_id: &str,
+    folder: &Path,
+    multipart: Option<Multipart>,
+) -> Result<Value, ApiError> {
     let s = &*st.settings;
     let mut caption_raw: Option<String> = None;
     let mut location_raw: Option<String> = None;
@@ -494,7 +683,8 @@ async fn build(st: &AppState, user: &User, post_id: &str, folder: &Path, multipa
                     tokio::fs::create_dir_all(folder).await.map_err(io_error)?;
                     let id = new_id();
                     let path = folder.join(format!("{id}.part"));
-                    let size = spool(&mut field, &path, s.max_post_video_bytes.min(remaining)).await?;
+                    let size =
+                        spool(&mut field, &path, s.max_post_video_bytes.min(remaining)).await?;
                     remaining -= size;
                     parts.push(Spooled { id, path, size });
                 }
@@ -510,8 +700,14 @@ async fn build(st: &AppState, user: &User, post_id: &str, folder: &Path, multipa
     if too_many {
         return Err(ApiError::new(400, "TOO_MANY_MEDIA"));
     }
-    let places_json = match places_raw.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
-        Some(text) => Some(serde_json::from_str::<Value>(text).map_err(|_| bad("places", "WRONG_TYPE"))?),
+    let places_json = match places_raw
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+    {
+        Some(text) => {
+            Some(serde_json::from_str::<Value>(text).map_err(|_| bad("places", "WRONG_TYPE"))?)
+        }
         None => None,
     };
     let place = PostPlaces::parse(location_raw.as_deref(), places_json.as_ref())?;
@@ -520,10 +716,35 @@ async fn build(st: &AppState, user: &User, post_id: &str, folder: &Path, multipa
     for p in &parts {
         stored.push(finalize(p, &post_prefix(&user.id, post_id), st).await?);
     }
-    let created_at = insert_post(&st.pool, &user.id, post_id, caption.as_deref(), &place, &stored).await?;
+    let created_at = insert_post(
+        &st.pool,
+        &user.id,
+        post_id,
+        caption.as_deref(),
+        &place,
+        &stored,
+    )
+    .await?;
 
-    let items: Vec<MediaItem> = stored.iter().map(|m| MediaItem { id: m.id.clone(), kind: m.kind.to_string() }).collect();
-    Ok(post_json(s, &PostRow { id: post_id.to_string(), caption, created_at, place }, &items, None, false))
+    let items: Vec<MediaItem> = stored
+        .iter()
+        .map(|m| MediaItem {
+            id: m.id.clone(),
+            kind: m.kind.to_string(),
+        })
+        .collect();
+    Ok(post_json(
+        s,
+        &PostRow {
+            id: post_id.to_string(),
+            caption,
+            created_at,
+            place,
+        },
+        &items,
+        None,
+        false,
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -534,7 +755,11 @@ fn sample_jpeg() -> Vec<u8> {
     let (w, h) = (1200u32, 750u32);
     let img = RgbImage::from_fn(w, h, |_, y| {
         let i = y * 255 / (h - 1);
-        image::Rgb([(30 + i * 60 / 255) as u8, (110 + i * 70 / 255) as u8, (120 + i * 50 / 255) as u8])
+        image::Rgb([
+            (30 + i * 60 / 255) as u8,
+            (110 + i * 70 / 255) as u8,
+            (120 + i * 50 / 255) as u8,
+        ])
     });
     let mut out = Cursor::new(Vec::new());
     JpegEncoder::new_with_quality(&mut out, 85)
@@ -548,16 +773,31 @@ pub async fn add_sample(pool: &PgPool, user: &User, storage: &Storage) -> Result
     require_partner(user)?;
     let post_id = new_id();
     let jpeg = sample_jpeg();
-    let media = Stored { id: new_id(), kind: "IMAGE", mime: "image/jpeg", size: jpeg.len() };
+    let media = Stored {
+        id: new_id(),
+        kind: "IMAGE",
+        mime: "image/jpeg",
+        size: jpeg.len(),
+    };
     let result = async {
         let key = format!("{}{}.jpg", post_prefix(&user.id, &post_id), media.id);
         storage.put(&key, jpeg, "image/jpeg").await?;
-        insert_post(pool, &user.id, &post_id, Some("Fresh from the kitchen today. Come say hi!"), &PostPlaces::default(), std::slice::from_ref(&media)).await?;
+        insert_post(
+            pool,
+            &user.id,
+            &post_id,
+            Some("Fresh from the kitchen today. Come say hi!"),
+            &PostPlaces::default(),
+            std::slice::from_ref(&media),
+        )
+        .await?;
         Ok::<(), ApiError>(())
     }
     .await;
     if result.is_err() {
-        let _ = storage.delete_prefix(&post_prefix(&user.id, &post_id)).await;
+        let _ = storage
+            .delete_prefix(&post_prefix(&user.id, &post_id))
+            .await;
     }
     result
 }
@@ -568,9 +808,18 @@ mod tests {
 
     #[test]
     fn video_containers_are_sniffed_by_content() {
-        assert_eq!(sniff_video(b"\0\0\0\x18ftypmp42\0\0\0\0"), Some(("mp4", "video/mp4")));
-        assert_eq!(sniff_video(b"\0\0\0\x14ftypqt  \0\0\0\0"), Some(("mov", "video/quicktime")));
-        assert_eq!(sniff_video(&[0x1A, 0x45, 0xDF, 0xA3, 1, 2, 3]), Some(("webm", "video/webm")));
+        assert_eq!(
+            sniff_video(b"\0\0\0\x18ftypmp42\0\0\0\0"),
+            Some(("mp4", "video/mp4"))
+        );
+        assert_eq!(
+            sniff_video(b"\0\0\0\x14ftypqt  \0\0\0\0"),
+            Some(("mov", "video/quicktime"))
+        );
+        assert_eq!(
+            sniff_video(&[0x1A, 0x45, 0xDF, 0xA3, 1, 2, 3]),
+            Some(("webm", "video/webm"))
+        );
         assert_eq!(sniff_video(b"\xFF\xD8\xFF\xE0jpegdata....."), None);
         assert_eq!(sniff_video(b"short"), None);
     }
@@ -586,26 +835,71 @@ mod tests {
     fn cursors() {
         assert_eq!(parse_cursor(None).unwrap(), None);
         assert_eq!(parse_cursor(Some("")).unwrap(), None);
-        assert_eq!(parse_cursor(Some("1700000000-abc123")).unwrap(), Some((1_700_000_000, "abc123".to_string())));
-        for bad in ["nonsense", "-abc", "123-", "12a-abc", "1234567890123-abc", "1-a-b", "1-a b"] {
-            assert_eq!(parse_cursor(Some(bad)).unwrap_err().code, "INVALID_CURSOR", "{bad}");
+        assert_eq!(
+            parse_cursor(Some("1700000000-abc123")).unwrap(),
+            Some((1_700_000_000, "abc123".to_string()))
+        );
+        for bad in [
+            "nonsense",
+            "-abc",
+            "123-",
+            "12a-abc",
+            "1234567890123-abc",
+            "1-a-b",
+            "1-a b",
+        ] {
+            assert_eq!(
+                parse_cursor(Some(bad)).unwrap_err().code,
+                "INVALID_CURSOR",
+                "{bad}"
+            );
         }
     }
 
     #[test]
     fn post_json_nulls() {
         let s = Settings::for_tests();
-        let post = PostRow { id: "p1".into(), caption: None, created_at: 5, place: PostPlaces::default() };
-        let media = [MediaItem { id: "m1".into(), kind: "IMAGE".into() }];
+        let post = PostRow {
+            id: "p1".into(),
+            caption: None,
+            created_at: 5,
+            place: PostPlaces::default(),
+        };
+        let media = [MediaItem {
+            id: "m1".into(),
+            kind: "IMAGE".into(),
+        }];
         let quiet = post_json(&s, &post, &media, None, false);
         assert!(quiet.get("caption").is_none() && quiet.get("author").is_none());
-        assert!(quiet.get("location").is_none() && quiet.get("latitude").is_none() && quiet.get("places").is_none());
-        assert_eq!(quiet["media"][0]["url"], "http://localhost:8080/v1/posts/p1/media/m1");
-        let author = Author { id: "b".into(), name: "Cafe".into(), location: None, logo_url: None };
+        assert!(
+            quiet.get("location").is_none()
+                && quiet.get("latitude").is_none()
+                && quiet.get("places").is_none()
+        );
+        assert_eq!(
+            quiet["media"][0]["url"],
+            "http://localhost:8080/v1/posts/p1/media/m1"
+        );
+        let author = Author {
+            id: "b".into(),
+            name: "Cafe".into(),
+            location: None,
+            logo_url: None,
+        };
         let loud = post_json(&s, &post, &media, Some(&author), true);
         assert_eq!(loud["caption"], Value::Null);
-        assert_eq!(loud["author"], json!({"id": "b", "name": "Cafe", "location": null, "logoUrl": null}));
-        assert_eq!((loud["location"].clone(), loud["latitude"].clone(), loud["places"].clone()), (Value::Null, Value::Null, json!([])));
+        assert_eq!(
+            loud["author"],
+            json!({"id": "b", "name": "Cafe", "location": null, "logoUrl": null})
+        );
+        assert_eq!(
+            (
+                loud["location"].clone(),
+                loud["latitude"].clone(),
+                loud["places"].clone()
+            ),
+            (Value::Null, Value::Null, json!([]))
+        );
     }
 
     #[test]
@@ -620,11 +914,24 @@ mod tests {
         assert_eq!(p.places.len(), 2);
         // Without places the text location stands alone, with no coordinates.
         let text = PostPlaces::parse(Some("  Cebu  "), None).unwrap();
-        assert_eq!((text.location.as_deref(), text.latitude, text.places.len()), (Some("Cebu"), None, 0));
+        assert_eq!(
+            (text.location.as_deref(), text.latitude, text.places.len()),
+            (Some("Cebu"), None, 0)
+        );
         // The post JSON carries the author's location from the post's main place.
         let s = Settings::for_tests();
-        let author = Author { id: "b".into(), name: "Cafe".into(), location: Some("Home".into()), logo_url: None };
-        let post = PostRow { id: "p1".into(), caption: None, created_at: 5, place: p };
+        let author = Author {
+            id: "b".into(),
+            name: "Cafe".into(),
+            location: Some("Home".into()),
+            logo_url: None,
+        };
+        let post = PostRow {
+            id: "p1".into(),
+            caption: None,
+            created_at: 5,
+            place: p,
+        };
         let out = post_json(&s, &post, &[], Some(&author), true);
         assert_eq!(out["author"]["location"], "Cebu City, Cebu, Philippines");
         assert_eq!(out["places"][1]["name"], "Bohol, Philippines");
@@ -638,9 +945,16 @@ mod tests {
             json!([{"name": "X", "latitude": 0.0, "longitude": 181.0}]),
             json!([{"name": "", "latitude": 0.0, "longitude": 0.0}]),
             json!([{"latitude": 0.0, "longitude": 0.0}]),
-            Value::Array((0..=PLACES_MAX).map(|i| json!({"name": format!("P{i}"), "latitude": 0.0, "longitude": 0.0})).collect()),
+            Value::Array(
+                (0..=PLACES_MAX)
+                    .map(|i| json!({"name": format!("P{i}"), "latitude": 0.0, "longitude": 0.0}))
+                    .collect(),
+            ),
         ] {
-            assert!(PostPlaces::parse(None, Some(&bad_places)).is_err(), "{bad_places}");
+            assert!(
+                PostPlaces::parse(None, Some(&bad_places)).is_err(),
+                "{bad_places}"
+            );
         }
     }
 

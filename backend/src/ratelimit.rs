@@ -13,7 +13,11 @@ pub struct RateLimiter {
 
 impl RateLimiter {
     pub fn new(limit: usize, window_seconds: u64) -> Self {
-        Self { limit, window: Duration::from_secs(window_seconds), hits: Mutex::new(HashMap::new()) }
+        Self {
+            limit,
+            window: Duration::from_secs(window_seconds),
+            hits: Mutex::new(HashMap::new()),
+        }
     }
 
     pub fn check(&self, key: &str) -> Result<(), ApiError> {
@@ -41,7 +45,10 @@ impl RateLimiter {
     pub fn prune(&self) {
         let now = Instant::now();
         let mut guard = self.hits.lock().unwrap_or_else(|e| e.into_inner());
-        guard.retain(|_, h| h.back().is_some_and(|&last| now.duration_since(last) < self.window));
+        guard.retain(|_, h| {
+            h.back()
+                .is_some_and(|&last| now.duration_since(last) < self.window)
+        });
     }
 }
 

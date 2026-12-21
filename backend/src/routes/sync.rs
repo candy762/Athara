@@ -17,7 +17,9 @@ use crate::sync::{self as engine, Mutation};
 use crate::validators::generic;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/v1/sync/:resource/push", post(push)).route("/v1/sync/:resource", get(pull))
+    Router::new()
+        .route("/v1/sync/:resource/push", post(push))
+        .route("/v1/sync/:resource", get(pull))
 }
 
 fn check(resource: &str) -> Result<(), ApiError> {
@@ -31,7 +33,9 @@ fn check(resource: &str) -> Result<(), ApiError> {
 /// Mirrors the Python `PushIn` / `Mutation` models, including the `fieldErrors` they produce.
 fn parse_push(body: &Value) -> Result<Vec<Mutation>, ApiError> {
     let mut issues = Issues::default();
-    let Some(obj) = body.as_object() else { return Err(ApiError::request_validation(vec![])) };
+    let Some(obj) = body.as_object() else {
+        return Err(ApiError::request_validation(vec![]));
+    };
     let items = match obj.get("mutations") {
         None => {
             issues.push("mutations", "REQUIRED");
@@ -75,7 +79,13 @@ fn parse_push(body: &Value) -> Result<Vec<Mutation>, ApiError> {
             }
         };
         if let (Some(client_id), Some(op)) = (client_id, op) {
-            out.push(Mutation { client_id, server_id, base_version, op, data });
+            out.push(Mutation {
+                client_id,
+                server_id,
+                base_version,
+                op,
+                data,
+            });
         }
     }
     if issues.list.is_empty() {
@@ -150,7 +160,9 @@ async fn pull(
         cursor = since.parse::<i64>().ok();
     }
     let mut conn = st.pool.acquire().await?;
-    Ok(Json(engine::pull(&mut conn, &user.id, &resource, cursor, limit).await?))
+    Ok(Json(
+        engine::pull(&mut conn, &user.id, &resource, cursor, limit).await?,
+    ))
 }
 
 #[cfg(test)]
@@ -161,7 +173,14 @@ mod tests {
     fn parses_valid_push() {
         let v = json!({"mutations": [{"clientId": "a", "op": "upsert", "baseVersion": "2", "data": {"name": "x"}, "junk": 1}]});
         let m = parse_push(&v).unwrap();
-        assert_eq!((m[0].base_version, m[0].op.as_str(), m[0].server_id.is_none()), (2, "upsert", true));
+        assert_eq!(
+            (
+                m[0].base_version,
+                m[0].op.as_str(),
+                m[0].server_id.is_none()
+            ),
+            (2, "upsert", true)
+        );
     }
 
     #[test]
@@ -169,8 +188,20 @@ mod tests {
         let e = parse_push(&json!({})).unwrap_err();
         assert_eq!(e.fields[0].code, "REQUIRED");
         let e = parse_push(&json!({"mutations": [1, {"op": 5, "data": []}]})).unwrap_err();
-        let got: Vec<_> = e.fields.iter().map(|i| (i.field.as_str(), i.code.as_str())).collect();
-        assert_eq!(got, vec![("0", "WRONG_TYPE"), ("clientId", "REQUIRED"), ("op", "WRONG_TYPE"), ("data", "WRONG_TYPE")]);
+        let got: Vec<_> = e
+            .fields
+            .iter()
+            .map(|i| (i.field.as_str(), i.code.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("0", "WRONG_TYPE"),
+                ("clientId", "REQUIRED"),
+                ("op", "WRONG_TYPE"),
+                ("data", "WRONG_TYPE")
+            ]
+        );
         assert!(parse_push(&json!([])).is_err());
     }
 }

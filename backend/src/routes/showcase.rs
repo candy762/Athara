@@ -24,7 +24,12 @@ use crate::partner::require_partner;
 use crate::routes::me::set_header;
 use crate::validators::bad;
 
-const IMAGE: Kind = Kind { name: "showcase", column: None, max_side: 2048, png: false };
+const IMAGE: Kind = Kind {
+    name: "showcase",
+    column: None,
+    max_side: 2048,
+    png: false,
+};
 const MAX_CARDS: i64 = 500;
 const MAX_IMAGES: i64 = 3000;
 const MAX_CARD_IMAGES: usize = 60;
@@ -34,7 +39,12 @@ pub fn router(max_photo_bytes: usize) -> Router<AppState> {
     Router::new()
         .route("/v1/partner/showcase", get(list))
         .route("/v1/partner/showcase/:card_id", put(save).delete(remove))
-        .route("/v1/partner/showcase/images", post(upload).layer(DefaultBodyLimit::max(max_photo_bytes.saturating_add(64 * 1024))))
+        .route(
+            "/v1/partner/showcase/images",
+            post(upload).layer(DefaultBodyLimit::max(
+                max_photo_bytes.saturating_add(64 * 1024),
+            )),
+        )
         .route("/v1/partner/showcase/images/:image_id", get(image))
 }
 
@@ -48,7 +58,10 @@ fn image_key(partner_id: &str, image_id: &str) -> String {
 
 type CardRow = (i64, Jsonb<Value>, Option<String>, Jsonb<Vec<String>>, i64);
 
-async fn list(State(st): State<AppState>, CurrentUser(user): CurrentUser) -> Result<Json<Value>, ApiError> {
+async fn list(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+) -> Result<Json<Value>, ApiError> {
     require_partner(&user)?;
     let rows: Vec<CardRow> = sqlx::query_as(
         "SELECT card_id, data, cover_image_id, image_ids, updated_at FROM showcase_cards WHERE partner_id = $1 ORDER BY card_id DESC",
@@ -74,7 +87,11 @@ async fn save(
 ) -> Result<Json<Value>, ApiError> {
     require_partner(&user)?;
     let body = crate::schemas::parse_json(&body);
-    let data = body.get("data").filter(|d| d.is_object()).cloned().ok_or_else(|| ApiError::from(bad("data", "WRONG_TYPE")))?;
+    let data = body
+        .get("data")
+        .filter(|d| d.is_object())
+        .cloned()
+        .ok_or_else(|| ApiError::from(bad("data", "WRONG_TYPE")))?;
     if data.to_string().len() > MAX_DATA_BYTES {
         return Err(bad("data", "TOO_LONG").into());
     }
@@ -85,7 +102,8 @@ async fn save(
     };
     let image_ids: Vec<String> = match body.get("imageIds") {
         None | Some(Value::Null) => Vec::new(),
-        Some(v) => serde_json::from_value(v.clone()).map_err(|_| ApiError::from(bad("imageIds", "WRONG_TYPE")))?,
+        Some(v) => serde_json::from_value(v.clone())
+            .map_err(|_| ApiError::from(bad("imageIds", "WRONG_TYPE")))?,
     };
     if image_ids.len() > MAX_CARD_IMAGES {
         return Err(bad("imageIds", "TOO_LONG").into());
@@ -93,20 +111,24 @@ async fn save(
 
     let wanted: HashSet<String> = image_ids.iter().chain(cover.iter()).cloned().collect();
     let wanted: Vec<String> = wanted.into_iter().collect();
-    let (owned,): (i64,) = sqlx::query_as("SELECT count(*) FROM showcase_images WHERE partner_id = $1 AND id = ANY($2)")
-        .bind(&user.id)
-        .bind(&wanted)
-        .fetch_one(&st.pool)
-        .await?;
+    let (owned,): (i64,) = sqlx::query_as(
+        "SELECT count(*) FROM showcase_images WHERE partner_id = $1 AND id = ANY($2)",
+    )
+    .bind(&user.id)
+    .bind(&wanted)
+    .fetch_one(&st.pool)
+    .await?;
     if owned != wanted.len() as i64 {
         return Err(ApiError::new(400, "UNKNOWN_IMAGE"));
     }
 
-    let (others,): (i64,) = sqlx::query_as("SELECT count(*) FROM showcase_cards WHERE partner_id = $1 AND card_id <> $2")
-        .bind(&user.id)
-        .bind(card_id)
-        .fetch_one(&st.pool)
-        .await?;
+    let (others,): (i64,) = sqlx::query_as(
+        "SELECT count(*) FROM showcase_cards WHERE partner_id = $1 AND card_id <> $2",
+    )
+    .bind(&user.id)
+    .bind(card_id)
+    .fetch_one(&st.pool)
+    .await?;
     if others >= MAX_CARDS {
         return Err(ApiError::new(400, "TOO_MANY_CARDS"));
     }
@@ -129,7 +151,11 @@ async fn save(
     Ok(Json(json!({"id": card_id, "updatedAt": t})))
 }
 
-async fn remove(State(st): State<AppState>, CurrentUser(user): CurrentUser, Path(card_id): Path<i64>) -> Result<Json<Value>, ApiError> {
+async fn remove(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Path(card_id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
     require_partner(&user)?;
     let before = images_of(&st, &user.id, card_id).await?;
     // Deleting a card that is already gone succeeds, so the app can safely retry.
@@ -149,11 +175,17 @@ async fn images_of(st: &AppState, partner_id: &str, card_id: i64) -> Result<Vec<
             .bind(card_id)
             .fetch_optional(&st.pool)
             .await?;
-    Ok(row.map(|(cover, images)| images.0.into_iter().chain(cover).collect()).unwrap_or_default())
+    Ok(row
+        .map(|(cover, images)| images.0.into_iter().chain(cover).collect())
+        .unwrap_or_default())
 }
 
 /// Deletes those of `candidates` that no card of this partner refers to any more.
-async fn drop_unused(st: &AppState, partner_id: &str, candidates: Vec<String>) -> Result<(), ApiError> {
+async fn drop_unused(
+    st: &AppState,
+    partner_id: &str,
+    candidates: Vec<String>,
+) -> Result<(), ApiError> {
     if candidates.is_empty() {
         return Ok(());
     }
@@ -192,10 +224,11 @@ async fn upload(
     if raw.len() > st.settings.max_photo_bytes {
         return Err(ApiError::new(413, "PAYLOAD_TOO_LARGE"));
     }
-    let (count,): (i64,) = sqlx::query_as("SELECT count(*) FROM showcase_images WHERE partner_id = $1")
-        .bind(&user.id)
-        .fetch_one(&st.pool)
-        .await?;
+    let (count,): (i64,) =
+        sqlx::query_as("SELECT count(*) FROM showcase_images WHERE partner_id = $1")
+            .bind(&user.id)
+            .fetch_one(&st.pool)
+            .await?;
     if count >= MAX_IMAGES {
         return Err(ApiError::new(400, "TOO_MANY_IMAGES"));
     }
@@ -205,7 +238,9 @@ async fn upload(
         .map_err(|_| invalid())?;
     let id = uuid::Uuid::new_v4().simple().to_string();
     let size = i32::try_from(jpeg.len()).unwrap_or(i32::MAX);
-    st.storage.put(&image_key(&user.id, &id), jpeg, "image/jpeg").await?;
+    st.storage
+        .put(&image_key(&user.id, &id), jpeg, "image/jpeg")
+        .await?;
     sqlx::query("INSERT INTO showcase_images (id, partner_id, size_bytes, created_at) VALUES ($1, $2, $3, $4)")
         .bind(&id)
         .bind(&user.id)
@@ -216,17 +251,32 @@ async fn upload(
     Ok((StatusCode::CREATED, Json(json!({ "id": id }))))
 }
 
-async fn image(State(st): State<AppState>, CurrentUser(user): CurrentUser, Path(image_id): Path<String>) -> Result<Response, ApiError> {
+async fn image(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Path(image_id): Path<String>,
+) -> Result<Response, ApiError> {
     require_partner(&user)?;
-    let found: Option<(i32,)> = sqlx::query_as("SELECT size_bytes FROM showcase_images WHERE partner_id = $1 AND id = $2")
-        .bind(&user.id)
-        .bind(&image_id)
-        .fetch_optional(&st.pool)
-        .await?;
+    let found: Option<(i32,)> =
+        sqlx::query_as("SELECT size_bytes FROM showcase_images WHERE partner_id = $1 AND id = $2")
+            .bind(&user.id)
+            .bind(&image_id)
+            .fetch_optional(&st.pool)
+            .await?;
     found.ok_or_else(not_found)?;
-    let bytes = st.storage.get(&image_key(&user.id, &image_id), None).await?.bytes().await.map_err(|_| ApiError::internal())?;
+    let bytes = st
+        .storage
+        .get(&image_key(&user.id, &image_id), None)
+        .await?
+        .bytes()
+        .await
+        .map_err(|_| ApiError::internal())?;
     let mut res = Response::new(Body::from(bytes));
     set_header(&mut res, header::CONTENT_TYPE, "image/jpeg");
-    set_header(&mut res, header::CACHE_CONTROL, "private, max-age=31536000, immutable");
+    set_header(
+        &mut res,
+        header::CACHE_CONTROL,
+        "private, max-age=31536000, immutable",
+    );
     Ok(res)
 }

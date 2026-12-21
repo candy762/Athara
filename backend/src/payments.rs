@@ -27,7 +27,12 @@ fn starting_balance(user_type: &str, s: &Settings) -> i64 {
 }
 
 /// Creates the wallet on first use, then returns it row-locked (`FOR UPDATE`) for the rest of the transaction.
-pub async fn lock_wallet(conn: &mut PgConnection, user_id: &str, user_type: &str, s: &Settings) -> Result<Wallet, sqlx::Error> {
+pub async fn lock_wallet(
+    conn: &mut PgConnection,
+    user_id: &str,
+    user_type: &str,
+    s: &Settings,
+) -> Result<Wallet, sqlx::Error> {
     sqlx::query(
         "INSERT INTO wallets (user_id, currency, balance_minor, updated_at) VALUES ($1, $2, $3, $4) \
          ON CONFLICT (user_id) DO NOTHING",
@@ -46,7 +51,11 @@ pub async fn lock_wallet(conn: &mut PgConnection, user_id: &str, user_type: &str
     .await
 }
 
-pub async fn get_wallet(pool: &sqlx::PgPool, user: &User, s: &Settings) -> Result<Wallet, ApiError> {
+pub async fn get_wallet(
+    pool: &sqlx::PgPool,
+    user: &User,
+    s: &Settings,
+) -> Result<Wallet, ApiError> {
     let mut tx = pool.begin().await?;
     let w = lock_wallet(&mut tx, &user.id, &user.account_type, s).await?;
     tx.commit().await?;
@@ -54,7 +63,12 @@ pub async fn get_wallet(pool: &sqlx::PgPool, user: &User, s: &Settings) -> Resul
 }
 
 /// Dev/test helper: sets the balance and records a `TEST_SET` ledger entry. 404 when disabled (production).
-pub async fn set_test_balance(pool: &sqlx::PgPool, user: &User, minor: i64, s: &Settings) -> Result<Wallet, ApiError> {
+pub async fn set_test_balance(
+    pool: &sqlx::PgPool,
+    user: &User,
+    minor: i64,
+    s: &Settings,
+) -> Result<Wallet, ApiError> {
     if !s.test_balance_enabled {
         return Err(ApiError::new(404, "NOT_FOUND"));
     }
@@ -96,7 +110,10 @@ pub async fn settle_transfer(
     t: i64,
     s: &Settings,
 ) -> Result<(), ApiError> {
-    let mut pairs = vec![(payer.id.as_str(), payer.account_type.as_str()), (receiver.id.as_str(), receiver.account_type.as_str())];
+    let mut pairs = vec![
+        (payer.id.as_str(), payer.account_type.as_str()),
+        (receiver.id.as_str(), receiver.account_type.as_str()),
+    ];
     pairs.sort_unstable();
     pairs.dedup();
     let mut src: Option<Wallet> = None;
@@ -110,13 +127,19 @@ pub async fn settle_transfer(
             dst = Some(w);
         }
     }
-    let (Some(src), Some(dst)) = (src, dst) else { return Err(ApiError::internal()) };
+    let (Some(src), Some(dst)) = (src, dst) else {
+        return Err(ApiError::internal());
+    };
     if src.balance_minor < amount_minor {
         return Err(ApiError::new(409, "INSUFFICIENT_FUNDS"));
     }
     let src_after = src.balance_minor - amount_minor;
     // A transfer to oneself is a no-op for the balance (never created by the proximity flow).
-    let dst_after = if src.user_id == dst.user_id { src_after + amount_minor } else { dst.balance_minor + amount_minor };
+    let dst_after = if src.user_id == dst.user_id {
+        src_after + amount_minor
+    } else {
+        dst.balance_minor + amount_minor
+    };
     for (uid, balance) in [(&src.user_id, src_after), (&dst.user_id, dst_after)] {
         sqlx::query("UPDATE wallets SET balance_minor = $1, updated_at = $2 WHERE user_id = $3")
             .bind(balance)

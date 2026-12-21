@@ -13,7 +13,11 @@ pub struct Thresholds {
 
 impl Default for Thresholds {
     fn default() -> Self {
-        Self { near_dbm: -58, floor_dbm: -72, disagree_db: 15 }
+        Self {
+            near_dbm: -58,
+            floor_dbm: -72,
+            disagree_db: 15,
+        }
     }
 }
 
@@ -32,14 +36,24 @@ pub fn single(rssi: i64, th: &Thresholds) -> &'static str {
 }
 
 /// Combines the payer's and (optionally) the merchant's signal strength into one verdict.
-pub fn evaluate(payer_rssi: Option<i64>, merchant_rssi: Option<i64>, th: &Thresholds) -> &'static str {
+pub fn evaluate(
+    payer_rssi: Option<i64>,
+    merchant_rssi: Option<i64>,
+    th: &Thresholds,
+) -> &'static str {
     let payer = match payer_rssi {
         Some(p) if valid_rssi(payer_rssi) => p,
         _ => return TOO_FAR,
     };
     let verdict = single(payer, th);
     let merchant = match merchant_rssi {
-        None => return if verdict == TOO_FAR { TOO_FAR } else { BORDERLINE },
+        None => {
+            return if verdict == TOO_FAR {
+                TOO_FAR
+            } else {
+                BORDERLINE
+            }
+        }
         Some(m) if valid_rssi(merchant_rssi) => m,
         Some(_) => return TOO_FAR,
     };
@@ -57,7 +71,11 @@ pub fn evaluate(payer_rssi: Option<i64>, merchant_rssi: Option<i64>, th: &Thresh
 mod tests {
     use super::*;
 
-    const TH: Thresholds = Thresholds { near_dbm: -58, floor_dbm: -72, disagree_db: 15 };
+    const TH: Thresholds = Thresholds {
+        near_dbm: -58,
+        floor_dbm: -72,
+        disagree_db: 15,
+    };
 
     #[test]
     fn rssi_validity() {
@@ -93,7 +111,11 @@ mod tests {
 
     #[test]
     fn disagreement_downgrades_to_borderline() {
-        let th = Thresholds { near_dbm: -90, floor_dbm: -100, disagree_db: 10 };
+        let th = Thresholds {
+            near_dbm: -90,
+            floor_dbm: -100,
+            disagree_db: 10,
+        };
         assert_eq!(evaluate(Some(-60), Some(-80), &th), BORDERLINE);
         assert_eq!(evaluate(Some(-60), Some(-70), &th), NEAR);
     }

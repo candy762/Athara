@@ -3,7 +3,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sqlx::PgPool;
 
 pub fn now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }
 
 /// Applies the SQL files in `migrations/` that have not run yet (tracked in the `_sqlx_migrations` table).
@@ -27,8 +30,14 @@ pub async fn maintenance(pool: &PgPool, tombstone_retention_days: i64) -> Result
         .bind(t - 7 * 86400)
         .execute(pool)
         .await?;
-    sqlx::query("DELETE FROM phone_codes WHERE expires_at < $1").bind(t).execute(pool).await?;
-    sqlx::query("DELETE FROM phone_proofs WHERE expires_at < $1").bind(t).execute(pool).await?;
+    sqlx::query("DELETE FROM phone_codes WHERE expires_at < $1")
+        .bind(t)
+        .execute(pool)
+        .await?;
+    sqlx::query("DELETE FROM phone_proofs WHERE expires_at < $1")
+        .bind(t)
+        .execute(pool)
+        .await?;
     crate::proximity::purge_old(pool, t).await?;
     Ok(())
 }

@@ -56,16 +56,23 @@ impl Settings {
     }
 
     pub fn from_env() -> Result<Self, String> {
-        let env_name = env::var("APP_ENV").unwrap_or_else(|_| "development".into()).trim().to_lowercase();
+        let env_name = env::var("APP_ENV")
+            .unwrap_or_else(|_| "development".into())
+            .trim()
+            .to_lowercase();
         let mut secret = env::var("JWT_SECRET").unwrap_or_default();
         if secret.chars().count() < 32 {
             if env_name == "production" {
-                return Err("JWT_SECRET must be set to at least 32 characters in production".into());
+                return Err(
+                    "JWT_SECRET must be set to at least 32 characters in production".into(),
+                );
             }
             let mut bytes = [0u8; 48];
             rand::thread_rng().fill_bytes(&mut bytes);
             secret = URL_SAFE_NO_PAD.encode(bytes);
-            tracing::warn!("JWT_SECRET not set: using a random one. All tokens become invalid on restart.");
+            tracing::warn!(
+                "JWT_SECRET not set: using a random one. All tokens become invalid on restart."
+            );
         }
         let public = env::var("PUBLIC_BASE_URL").unwrap_or_else(|_| "http://10.0.2.2:8080".into());
         let public = public.trim_end_matches('/').to_string();
@@ -92,10 +99,19 @@ impl Settings {
                 .filter(|x| !x.is_empty())
                 .collect(),
             require_phone_verification_signup: env_bool("REQUIRE_PHONE_VERIFICATION_SIGNUP", false),
-            otp_sender: env::var("OTP_SENDER").unwrap_or_else(|_| "console".into()).trim().to_lowercase(),
+            otp_sender: env::var("OTP_SENDER")
+                .unwrap_or_else(|_| "console".into())
+                .trim()
+                .to_lowercase(),
             otp_ttl_seconds: env_int("OTP_TTL_SECONDS", 300)?,
-            globelabs_shortcode: env::var("GLOBELABS_SHORTCODE").unwrap_or_default().trim().to_string(),
-            globelabs_access_token: env::var("GLOBELABS_ACCESS_TOKEN").ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()),
+            globelabs_shortcode: env::var("GLOBELABS_SHORTCODE")
+                .unwrap_or_default()
+                .trim()
+                .to_string(),
+            globelabs_access_token: env::var("GLOBELABS_ACCESS_TOKEN")
+                .ok()
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty()),
             globelabs_base_url: env::var("GLOBELABS_BASE_URL")
                 .unwrap_or_else(|_| "https://devapi.globelabs.com.ph".into())
                 .trim()
@@ -104,10 +120,15 @@ impl Settings {
             trust_proxy: env_bool("TRUST_PROXY", false),
             max_photo_bytes: env_int("MAX_PHOTO_BYTES", 8 * 1024 * 1024)?.max(0) as usize,
             max_post_media: env_int("MAX_POST_MEDIA", 30)?.max(0) as usize,
-            max_post_video_bytes: env_int("MAX_POST_VIDEO_BYTES", 100 * 1024 * 1024)?.max(0) as usize,
-            max_post_request_bytes: env_int("MAX_POST_REQUEST_BYTES", 250 * 1024 * 1024)?.max(0) as usize,
+            max_post_video_bytes: env_int("MAX_POST_VIDEO_BYTES", 100 * 1024 * 1024)?.max(0)
+                as usize,
+            max_post_request_bytes: env_int("MAX_POST_REQUEST_BYTES", 250 * 1024 * 1024)?.max(0)
+                as usize,
             tombstone_retention_days: env_int("TOMBSTONE_RETENTION_DAYS", 90)?,
-            test_starting_balance_minor: env_int("TEST_STARTING_BALANCE_MINOR", if env_name == "production" { 0 } else { 10_000 })?,
+            test_starting_balance_minor: env_int(
+                "TEST_STARTING_BALANCE_MINOR",
+                if env_name == "production" { 0 } else { 10_000 },
+            )?,
             test_balance_enabled: env_bool("TEST_BALANCE_ENABLED", env_name != "production"),
             proximity_nonce_ttl_seconds: env_int("PROXIMITY_NONCE_TTL_SECONDS", 15)?,
             proximity_nonce_grace_seconds: env_int("PROXIMITY_NONCE_GRACE_SECONDS", 10)?,
@@ -117,9 +138,15 @@ impl Settings {
             proximity_rssi_floor_dbm: env_int("PROXIMITY_RSSI_FLOOR_DBM", -72)?,
             proximity_rssi_disagree_db: env_int("PROXIMITY_RSSI_DISAGREE_DB", 15)?,
             proximity_max_amount_minor: env_int("PROXIMITY_MAX_AMOUNT_MINOR", 500_000)?,
-            proximity_reduced_max_amount_minor: env_int("PROXIMITY_REDUCED_MAX_AMOUNT_MINOR", 50_000)?,
+            proximity_reduced_max_amount_minor: env_int(
+                "PROXIMITY_REDUCED_MAX_AMOUNT_MINOR",
+                50_000,
+            )?,
             proximity_daily_cap_minor: env_int("PROXIMITY_DAILY_CAP_MINOR", 2_000_000)?,
-            proximity_reduced_daily_cap_minor: env_int("PROXIMITY_REDUCED_DAILY_CAP_MINOR", 200_000)?,
+            proximity_reduced_daily_cap_minor: env_int(
+                "PROXIMITY_REDUCED_DAILY_CAP_MINOR",
+                200_000,
+            )?,
             bind_addr: env::var("BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into()),
             env: env_name,
         })
@@ -174,7 +201,11 @@ impl Settings {
 }
 
 fn env_or(name: &str, default: &str) -> String {
-    env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).unwrap_or_else(|| default.into())
+    env::var(name)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| default.into())
 }
 
 /// MinIO's built-in `minioadmin` is accepted in development only.
@@ -189,14 +220,20 @@ fn s3_secret(name: &str, env_name: &str) -> Result<String, String> {
 
 fn env_bool(name: &str, default: bool) -> bool {
     match env::var(name) {
-        Ok(v) => matches!(v.trim().to_lowercase().as_str(), "1" | "true" | "yes" | "on"),
+        Ok(v) => matches!(
+            v.trim().to_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        ),
         Err(_) => default,
     }
 }
 
 fn env_int(name: &str, default: i64) -> Result<i64, String> {
     match env::var(name) {
-        Ok(v) if !v.is_empty() => v.trim().parse().map_err(|_| format!("{name} must be an integer")),
+        Ok(v) if !v.is_empty() => v
+            .trim()
+            .parse()
+            .map_err(|_| format!("{name} must be an integer")),
         _ => Ok(default),
     }
 }
@@ -215,5 +252,8 @@ fn database_url(env_name: &str) -> Result<String, String> {
             return Ok(format!("postgres://{rest}"));
         }
     }
-    Err("DATABASE_URL must be a PostgreSQL URL, e.g. postgresql://user:password@host:5432/dbname".into())
+    Err(
+        "DATABASE_URL must be a PostgreSQL URL, e.g. postgresql://user:password@host:5432/dbname"
+            .into(),
+    )
 }

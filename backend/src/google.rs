@@ -64,13 +64,21 @@ pub struct GoogleVerifier {
 
 impl GoogleVerifier {
     pub fn new(s: &Settings) -> Self {
-        let http = reqwest::Client::builder().timeout(Duration::from_secs(5)).build().unwrap_or_default();
-        Self { client_ids: s.google_client_ids.clone(), http, cache: RwLock::new(KeyCache::default()) }
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(5))
+            .build()
+            .unwrap_or_default();
+        Self {
+            client_ids: s.google_client_ids.clone(),
+            http,
+            cache: RwLock::new(KeyCache::default()),
+        }
     }
 
     pub async fn verify(&self, token: &str) -> Result<SocialClaims, ApiError> {
         if self.client_ids.is_empty() {
-            return Err(ApiError::new(503, "SOCIAL_NOT_CONFIGURED").message("Google sign-in is not configured on the server"));
+            return Err(ApiError::new(503, "SOCIAL_NOT_CONFIGURED")
+                .message("Google sign-in is not configured on the server"));
         }
         let invalid = || ApiError::new(401, "INVALID_TOKEN");
         let header = decode_header(token).map_err(|_| invalid())?;
@@ -86,7 +94,9 @@ impl GoogleVerifier {
         v.set_audience(&self.client_ids[..]);
         v.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
         v.leeway = 10;
-        let claims = decode::<IdClaims>(token, &key, &v).map_err(|_| invalid())?.claims;
+        let claims = decode::<IdClaims>(token, &key, &v)
+            .map_err(|_| invalid())?
+            .claims;
 
         let subject = claims.sub.filter(|s| !s.is_empty()).ok_or_else(invalid)?;
         let verified = match &claims.email_verified {
@@ -94,8 +104,16 @@ impl GoogleVerifier {
             Some(Value::String(s)) => s.eq_ignore_ascii_case("true"),
             _ => false,
         };
-        let email = if verified { claims.email.map(|e| e.to_lowercase()) } else { None };
-        Ok(SocialClaims { subject, email, name: claims.name })
+        let email = if verified {
+            claims.email.map(|e| e.to_lowercase())
+        } else {
+            None
+        };
+        Ok(SocialClaims {
+            subject,
+            email,
+            name: claims.name,
+        })
     }
 
     async fn key(&self, kid: &str) -> Result<Option<(String, String)>, ApiError> {
@@ -121,12 +139,21 @@ impl GoogleVerifier {
             tracing::error!("google certs {what}: {e}");
             ApiError::internal()
         };
-        let res = self.http.get(CERTS_URL).send().await.map_err(|e| fail("request failed", &e))?;
+        let res = self
+            .http
+            .get(CERTS_URL)
+            .send()
+            .await
+            .map_err(|e| fail("request failed", &e))?;
         let max_age = res
             .headers()
             .get(reqwest::header::CACHE_CONTROL)
             .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.split(',').map(str::trim).find_map(|d| d.strip_prefix("max-age=")))
+            .and_then(|v| {
+                v.split(',')
+                    .map(str::trim)
+                    .find_map(|d| d.strip_prefix("max-age="))
+            })
             .and_then(|s| s.parse::<u64>().ok())
             .unwrap_or(3600);
         let jwks: Jwks = res.json().await.map_err(|e| fail("bad response", &e))?;

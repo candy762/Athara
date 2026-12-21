@@ -60,7 +60,12 @@ fn change_permille(revenue: i64, previous: i64) -> Option<i64> {
     }
 }
 
-async fn received(conn: &mut PgConnection, partner_id: &str, since: i64, until: i64) -> Result<i64, sqlx::Error> {
+async fn received(
+    conn: &mut PgConnection,
+    partner_id: &str,
+    since: i64,
+    until: i64,
+) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar::<_, i64>(
         "SELECT COALESCE(SUM(delta_minor), 0)::BIGINT FROM ledger_entries \
          WHERE user_id = $1 AND kind = $2 AND created_at >= $3 AND created_at < $4",
@@ -204,7 +209,9 @@ pub async fn activity(pool: &PgPool, user: &User, limit: i64) -> Result<Value, A
     .fetch_all(pool)
     .await?;
     for (id, at, amount, payer) in payments {
-        let mut a = Activity::new(format!("pay-{id}"), "PAYMENT", at).with("amountMinor", amount).with("currency", CURRENCY);
+        let mut a = Activity::new(format!("pay-{id}"), "PAYMENT", at)
+            .with("amountMinor", amount)
+            .with("currency", CURRENCY);
         if let Some(name) = payer {
             a = a.with("name", name);
         }
@@ -251,7 +258,9 @@ pub async fn activity(pool: &PgPool, user: &User, limit: i64) -> Result<Value, A
             .fetch_all(pool)
             .await?;
     for (id, rating, created_at) in reviews {
-        items.push(Activity::new(format!("review-{id}"), "REVIEW", created_at).with("rating", rating));
+        items.push(
+            Activity::new(format!("review-{id}"), "REVIEW", created_at).with("rating", rating),
+        );
     }
 
     // Newest first; ties broken by id (descending), like the Python service.
@@ -270,18 +279,31 @@ fn summarize(counts: &[(i32, i64)]) -> (Option<f64>, i64, [i64; 5]) {
     }
     let total: i64 = distribution.iter().sum();
     let average = (total > 0).then(|| {
-        let sum: i64 = distribution.iter().enumerate().map(|(i, n)| (i as i64 + 1) * n).sum();
+        let sum: i64 = distribution
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (i as i64 + 1) * n)
+            .sum();
         round1(sum as f64 / total as f64)
     });
     (average, total, distribution)
 }
 
 /// Rating summary (average, count, how many of each star) plus one page of reviews, newest first.
-pub async fn reviews(pool: &PgPool, user: &User, limit: i64, offset: i64) -> Result<Value, ApiError> {
+pub async fn reviews(
+    pool: &PgPool,
+    user: &User,
+    limit: i64,
+    offset: i64,
+) -> Result<Value, ApiError> {
     require_partner(user)?;
     let bid = user.id.as_str();
-    let counts: Vec<(i32, i64)> =
-        sqlx::query_as("SELECT rating, COUNT(*) FROM reviews WHERE partner_id = $1 GROUP BY rating").bind(bid).fetch_all(pool).await?;
+    let counts: Vec<(i32, i64)> = sqlx::query_as(
+        "SELECT rating, COUNT(*) FROM reviews WHERE partner_id = $1 GROUP BY rating",
+    )
+    .bind(bid)
+    .fetch_all(pool)
+    .await?;
     let (average, total, distribution) = summarize(&counts);
 
     let rows: Vec<(String, i32, i64, Option<String>)> = sqlx::query_as(
@@ -312,17 +334,24 @@ fn rng_for(partner_id: &str) -> StdRng {
 }
 
 /// Fills an empty partner account with believable sample data (development only: 404 when `TEST_BALANCE_ENABLED=false`).
-pub async fn seed_demo(pool: &PgPool, user: &User, s: &Settings, storage: &crate::storage::Storage) -> Result<(), ApiError> {
+pub async fn seed_demo(
+    pool: &PgPool,
+    user: &User,
+    s: &Settings,
+    storage: &crate::storage::Storage,
+) -> Result<(), ApiError> {
     require_partner(user)?;
     if !s.test_balance_enabled {
         return Err(ApiError::new(404, "NOT_FOUND"));
     }
     let bid = user.id.as_str();
     for table in ["bookings", "orders", "reviews", "campaigns", "posts"] {
-        let any: Option<i32> = sqlx::query_scalar(&format!("SELECT 1 FROM {table} WHERE partner_id = $1 LIMIT 1"))
-            .bind(bid)
-            .fetch_optional(pool)
-            .await?;
+        let any: Option<i32> = sqlx::query_scalar(&format!(
+            "SELECT 1 FROM {table} WHERE partner_id = $1 LIMIT 1"
+        ))
+        .bind(bid)
+        .fetch_optional(pool)
+        .await?;
         if any.is_some() {
             return Err(ApiError::new(409, "ALREADY_SEEDED"));
         }
@@ -363,21 +392,35 @@ pub async fn seed_demo(pool: &PgPool, user: &User, s: &Settings, storage: &crate
         let created: i64 = t - rng.gen_range(2 * DAY..=89 * DAY);
         insert_booking(&mut tx, bid, title, starts, guests, "COMPLETED", created).await?;
     }
-    for (hours, title, guests, status) in [(30i64, "Sunset Dinner Experience", 2, "CONFIRMED"), (54, "Table for 4", 4, "PENDING")] {
-        insert_booking(&mut tx, bid, title, t + hours * 3600, guests, status, t - (hours / 10) * 3600).await?;
+    for (hours, title, guests, status) in [
+        (30i64, "Sunset Dinner Experience", 2, "CONFIRMED"),
+        (54, "Table for 4", 4, "PENDING"),
+    ] {
+        insert_booking(
+            &mut tx,
+            bid,
+            title,
+            t + hours * 3600,
+            guests,
+            status,
+            t - (hours / 10) * 3600,
+        )
+        .await?;
     }
 
     const RATINGS: [i32; 7] = [4, 5, 5, 5, 5, 4, 3];
     for _ in 0..48 {
         let rating = RATINGS[rng.gen_range(0..RATINGS.len())];
         let created: i64 = t - rng.gen_range(0..=120 * DAY);
-        sqlx::query("INSERT INTO reviews (id, partner_id, rating, created_at) VALUES ($1, $2, $3, $4)")
-            .bind(new_id())
-            .bind(bid)
-            .bind(rating)
-            .bind(created)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "INSERT INTO reviews (id, partner_id, rating, created_at) VALUES ($1, $2, $3, $4)",
+        )
+        .bind(new_id())
+        .bind(bid)
+        .bind(rating)
+        .bind(created)
+        .execute(&mut *tx)
+        .await?;
     }
 
     sqlx::query(
@@ -465,7 +508,12 @@ mod tests {
     #[test]
     fn trend_buckets_by_day_and_clamps_the_last_edge() {
         let start = 1_000_000;
-        let rows = [(start, 10), (start + DAY - 1, 5), (start + DAY, 7), (start + 3 * DAY, 100)];
+        let rows = [
+            (start, 10),
+            (start + DAY - 1, 5),
+            (start + DAY, 7),
+            (start + 3 * DAY, 100),
+        ];
         assert_eq!(bucket_trend(&rows, start, 3), vec![15, 7, 100]);
     }
 
@@ -488,7 +536,10 @@ mod tests {
     #[test]
     fn activity_items_omit_missing_fields_and_sort_newest_first() {
         let a = Activity::new("pay-1".into(), "PAYMENT", 10).with("amountMinor", 5000);
-        assert_eq!(a.into_json(), json!({"id": "pay-1", "at": 10, "type": "PAYMENT", "amountMinor": 5000}));
+        assert_eq!(
+            a.into_json(),
+            json!({"id": "pay-1", "at": 10, "type": "PAYMENT", "amountMinor": 5000})
+        );
     }
 
     #[test]

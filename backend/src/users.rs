@@ -1,4 +1,3 @@
-
 use serde::Serialize;
 use sqlx::PgConnection;
 
@@ -71,14 +70,25 @@ pub fn user_dto(user: &User, s: &Settings) -> UserOut {
 
 /// Public (any signed-in account) URL of a partner's logo, or `None` when the partner has not uploaded one.
 pub fn partner_logo_url(s: &Settings, partner_id: &str, etag: Option<&str>) -> Option<String> {
-    etag.map(|v| format!("{}/v1/partners/{}/logo?v={}", s.public_base_url, partner_id, v))
+    etag.map(|v| {
+        format!(
+            "{}/v1/partners/{}/logo?v={}",
+            s.public_base_url, partner_id, v
+        )
+    })
 }
 
 pub async fn get_by_id(conn: &mut PgConnection, id: &str) -> Result<Option<User>, sqlx::Error> {
-    sqlx::query_as::<_, User>("SELECT * FROM users WHERE id = $1").bind(id).fetch_optional(conn).await
+    sqlx::query_as::<_, User>("SELECT * FROM users WHERE id = $1")
+        .bind(id)
+        .fetch_optional(conn)
+        .await
 }
 
-pub async fn find_by_login(conn: &mut PgConnection, ident: &str) -> Result<Option<User>, sqlx::Error> {
+pub async fn find_by_login(
+    conn: &mut PgConnection,
+    ident: &str,
+) -> Result<Option<User>, sqlx::Error> {
     let ident = ident.trim().to_lowercase();
     let sql = if ident.contains('@') {
         "SELECT * FROM users WHERE email = $1 LIMIT 1"
@@ -87,7 +97,10 @@ pub async fn find_by_login(conn: &mut PgConnection, ident: &str) -> Result<Optio
     } else {
         "SELECT * FROM users WHERE username = $1 LIMIT 1"
     };
-    sqlx::query_as::<_, User>(sql).bind(ident).fetch_optional(conn).await
+    sqlx::query_as::<_, User>(sql)
+        .bind(ident)
+        .fetch_optional(conn)
+        .await
 }
 
 pub async fn ensure_unique(
@@ -107,19 +120,21 @@ pub async fn ensure_unique(
         }
     }
     if let Some(username) = username {
-        let hit: Option<String> = sqlx::query_scalar("SELECT id FROM users WHERE username = $1 LIMIT 1")
-            .bind(username)
-            .fetch_optional(&mut *conn)
-            .await?;
+        let hit: Option<String> =
+            sqlx::query_scalar("SELECT id FROM users WHERE username = $1 LIMIT 1")
+                .bind(username)
+                .fetch_optional(&mut *conn)
+                .await?;
         if hit.is_some() {
             return Err(ApiError::new(409, "USERNAME_TAKEN"));
         }
     }
     if let Some(email) = email {
-        let hit: Option<String> = sqlx::query_scalar("SELECT id FROM users WHERE email = $1 LIMIT 1")
-            .bind(email)
-            .fetch_optional(&mut *conn)
-            .await?;
+        let hit: Option<String> =
+            sqlx::query_scalar("SELECT id FROM users WHERE email = $1 LIMIT 1")
+                .bind(email)
+                .fetch_optional(&mut *conn)
+                .await?;
         if hit.is_some() {
             return Err(ApiError::new(409, "EMAIL_TAKEN"));
         }
@@ -168,7 +183,10 @@ pub async fn create_user(conn: &mut PgConnection, u: NewUser) -> Result<String, 
     match res {
         Ok(_) => Ok(id),
         Err(sqlx::Error::Database(e)) => {
-            let violated = e.constraint().map(str::to_string).unwrap_or_else(|| e.message().to_string());
+            let violated = e
+                .constraint()
+                .map(str::to_string)
+                .unwrap_or_else(|| e.message().to_string());
             if violated.contains("identifier") {
                 return Err(ApiError::new(409, "IDENTIFIER_TAKEN"));
             }
@@ -193,7 +211,9 @@ pub async fn issue_session(
 ) -> Result<(String, String), ApiError> {
     let t = now();
     let refresh = new_opaque_token();
-    let family = family_id.map(str::to_string).unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
+    let family = family_id
+        .map(str::to_string)
+        .unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
     sqlx::query(
         "INSERT INTO refresh_tokens (token_hash, user_id, family_id, created_at, expires_at) VALUES ($1,$2,$3,$4,$5)",
     )
@@ -207,11 +227,16 @@ pub async fn issue_session(
     Ok((create_access_token(user_id, s)?, refresh))
 }
 
-pub async fn revoke_all_sessions(conn: &mut PgConnection, user_id: &str) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE refresh_tokens SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL")
-        .bind(now())
-        .bind(user_id)
-        .execute(conn)
-        .await?;
+pub async fn revoke_all_sessions(
+    conn: &mut PgConnection,
+    user_id: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE refresh_tokens SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL",
+    )
+    .bind(now())
+    .bind(user_id)
+    .execute(conn)
+    .await?;
     Ok(())
 }

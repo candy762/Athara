@@ -44,7 +44,9 @@ fn encode(value: &str, keep_slash: bool) -> String {
     value
         .bytes()
         .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => (b as char).to_string(),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                (b as char).to_string()
+            }
             b'/' if keep_slash => "/".to_string(),
             _ => format!("%{b:02X}"),
         })
@@ -60,7 +62,10 @@ fn hmac_sha256(key: &[u8], data: &str) -> Vec<u8> {
 impl Storage {
     pub fn new(s: &Settings) -> Self {
         Self {
-            http: Client::builder().connect_timeout(Duration::from_secs(5)).build().expect("HTTP client"),
+            http: Client::builder()
+                .connect_timeout(Duration::from_secs(5))
+                .build()
+                .expect("HTTP client"),
             endpoint: s.s3_endpoint.trim_end_matches('/').to_string(),
             bucket: s.s3_bucket.clone(),
             region: s.s3_region.clone(),
@@ -84,7 +89,11 @@ impl Storage {
             path.push('/');
             path.push_str(&encode(key, true));
         }
-        let query = query.iter().map(|(k, v)| format!("{}={}", encode(k, false), encode(v, false))).collect::<Vec<_>>().join("&");
+        let query = query
+            .iter()
+            .map(|(k, v)| format!("{}={}", encode(k, false), encode(v, false)))
+            .collect::<Vec<_>>()
+            .join("&");
         let mut url = format!("{}{path}", self.endpoint);
         if !query.is_empty() {
             url = format!("{url}?{query}");
@@ -102,14 +111,19 @@ impl Storage {
             "{method}\n{path}\n{query}\nhost:{host}\nx-amz-content-sha256:{UNSIGNED}\nx-amz-date:{amz_date}\n\n{signed}\n{UNSIGNED}"
         );
         let scope = format!("{day}/{}/s3/aws4_request", self.region);
-        let to_sign = format!("AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}", hex::encode(Sha256::digest(canonical.as_bytes())));
+        let to_sign = format!(
+            "AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}",
+            hex::encode(Sha256::digest(canonical.as_bytes()))
+        );
         let mut k = hmac_sha256(format!("AWS4{}", self.secret_key).as_bytes(), day);
         for part in [self.region.as_str(), "s3", "aws4_request"] {
             k = hmac_sha256(&k, part);
         }
         let signature = hex::encode(hmac_sha256(&k, &to_sign));
-        let authorization =
-            format!("AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed}, Signature={signature}", self.access_key);
+        let authorization = format!(
+            "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed}, Signature={signature}",
+            self.access_key
+        );
 
         let mut req = self
             .http
@@ -140,33 +154,76 @@ impl Storage {
     /// Creates the bucket if it is missing. Also proves at startup that MinIO is up and the keys work.
     pub async fn ensure_bucket(&self) -> Result<(), String> {
         let err = |_: ApiError| format!("cannot reach MinIO at {}", self.endpoint);
-        let head = self.send(Method::HEAD, "", &[], None, None, None).await.map_err(err)?;
+        let head = self
+            .send(Method::HEAD, "", &[], None, None, None)
+            .await
+            .map_err(err)?;
         if head.status().is_success() {
             return Ok(());
         }
         if head.status() != StatusCode::NOT_FOUND {
             return Err(format!("MinIO refused access to bucket '{}': HTTP {} (check S3_ACCESS_KEY / S3_SECRET_KEY)", self.bucket, head.status()));
         }
-        let made = self.send(Method::PUT, "", &[], None, Some((Body::from(Vec::new()), 0)), None).await.map_err(err)?;
+        let made = self
+            .send(
+                Method::PUT,
+                "",
+                &[],
+                None,
+                Some((Body::from(Vec::new()), 0)),
+                None,
+            )
+            .await
+            .map_err(err)?;
         // 409: another instance created it in the meantime.
         if made.status().is_success() || made.status() == StatusCode::CONFLICT {
             Ok(())
         } else {
-            Err(format!("cannot create bucket '{}': HTTP {}", self.bucket, made.status()))
+            Err(format!(
+                "cannot create bucket '{}': HTTP {}",
+                self.bucket,
+                made.status()
+            ))
         }
     }
 
     pub async fn put(&self, key: &str, bytes: Vec<u8>, content_type: &str) -> Result<(), ApiError> {
         let len = bytes.len() as u64;
-        let res = self.send(Method::PUT, key, &[], None, Some((Body::from(bytes), len)), Some(content_type)).await?;
+        let res = self
+            .send(
+                Method::PUT,
+                key,
+                &[],
+                None,
+                Some((Body::from(bytes), len)),
+                Some(content_type),
+            )
+            .await?;
         Self::check(res, "upload").map(|_| ())
     }
 
     /// Streams a file from disk, so a large video is never held in memory.
-    pub async fn put_file(&self, key: &str, path: &Path, len: u64, content_type: &str) -> Result<(), ApiError> {
-        let file = tokio::fs::File::open(path).await.map_err(|e| fail("open", e))?;
+    pub async fn put_file(
+        &self,
+        key: &str,
+        path: &Path,
+        len: u64,
+        content_type: &str,
+    ) -> Result<(), ApiError> {
+        let file = tokio::fs::File::open(path)
+            .await
+            .map_err(|e| fail("open", e))?;
         let body = Body::wrap_stream(ReaderStream::new(file));
-        let res = self.send(Method::PUT, key, &[], None, Some((body, len)), Some(content_type)).await?;
+        let res = self
+            .send(
+                Method::PUT,
+                key,
+                &[],
+                None,
+                Some((body, len)),
+                Some(content_type),
+            )
+            .await?;
         Self::check(res, "upload").map(|_| ())
     }
 
@@ -177,9 +234,16 @@ impl Storage {
             return Ok(None);
         }
         let res = Self::check(res, "stat")?;
-        let text = |name: header::HeaderName| res.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
+        let text = |name: header::HeaderName| {
+            res.headers()
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned)
+        };
         Ok(Some(ObjectInfo {
-            size: text(header::CONTENT_LENGTH).and_then(|v| v.parse().ok()).ok_or_else(|| fail("stat", "no length"))?,
+            size: text(header::CONTENT_LENGTH)
+                .and_then(|v| v.parse().ok())
+                .ok_or_else(|| fail("stat", "no length"))?,
             etag: text(header::ETAG).unwrap_or_default(),
             last_modified: text(header::LAST_MODIFIED),
         }))
@@ -195,7 +259,9 @@ impl Storage {
     }
 
     pub async fn delete(&self, key: &str) -> Result<(), ApiError> {
-        let res = self.send(Method::DELETE, key, &[], None, None, None).await?;
+        let res = self
+            .send(Method::DELETE, key, &[], None, None, None)
+            .await?;
         Self::check(res, "delete").map(|_| ())
     }
 
@@ -206,14 +272,32 @@ impl Storage {
         let mut previous: Vec<String> = Vec::new();
         loop {
             // Listing returns at most 1000 keys, so repeat until nothing is left.
-            let res = self.send(Method::GET, "", &[("list-type", "2"), ("prefix", prefix)], None, None, None).await?;
-            let xml = Self::check(res, "list")?.text().await.map_err(|e| fail("list", e))?;
-            let keys: Vec<String> = key_tag.captures_iter(&xml).map(|c| c[1].to_string()).collect();
+            let res = self
+                .send(
+                    Method::GET,
+                    "",
+                    &[("list-type", "2"), ("prefix", prefix)],
+                    None,
+                    None,
+                    None,
+                )
+                .await?;
+            let xml = Self::check(res, "list")?
+                .text()
+                .await
+                .map_err(|e| fail("list", e))?;
+            let keys: Vec<String> = key_tag
+                .captures_iter(&xml)
+                .map(|c| c[1].to_string())
+                .collect();
             if keys.is_empty() {
                 return Ok(());
             }
             if keys == previous {
-                return Err(fail("delete", "objects are still listed after deleting them"));
+                return Err(fail(
+                    "delete",
+                    "objects are still listed after deleting them",
+                ));
             }
             for key in &keys {
                 self.delete(key).await?;

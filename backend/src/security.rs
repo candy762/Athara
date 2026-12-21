@@ -6,7 +6,9 @@ use argon2::password_hash::SaltString;
 use argon2::{Algorithm, Argon2, Params, PasswordHash, PasswordHasher, PasswordVerifier, Version};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use hmac::{Hmac, Mac};
-use jsonwebtoken::{decode, encode, Algorithm as JwtAlg, DecodingKey, EncodingKey, Header, Validation};
+use jsonwebtoken::{
+    decode, encode, Algorithm as JwtAlg, DecodingKey, EncodingKey, Header, Validation,
+};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -38,10 +40,14 @@ static DUMMY_HASH: OnceLock<String> = OnceLock::new();
 /// Always performs one argon2 verification (against a dummy hash when `stored` is None) so that
 /// unknown accounts and wrong passwords take the same time.
 pub fn verify_password(password: &str, stored: Option<&str>) -> bool {
-    let dummy = DUMMY_HASH.get_or_init(|| hash_password("dummy-password-for-timing-equalisation").unwrap_or_default());
+    let dummy = DUMMY_HASH.get_or_init(|| {
+        hash_password("dummy-password-for-timing-equalisation").unwrap_or_default()
+    });
     let target = stored.unwrap_or(dummy.as_str());
     let ok = match PasswordHash::new(target) {
-        Ok(parsed) => Argon2::default().verify_password(password.as_bytes(), &parsed).is_ok(),
+        Ok(parsed) => Argon2::default()
+            .verify_password(password.as_bytes(), &parsed)
+            .is_ok(),
         Err(_) => false,
     };
     ok && stored.is_some()
@@ -70,7 +76,10 @@ struct AccessClaims {
 }
 
 fn unix_now() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }
 
 pub fn create_access_token(user_id: &str, s: &Settings) -> Result<String, ApiError> {
@@ -83,7 +92,12 @@ pub fn create_access_token(user_id: &str, s: &Settings) -> Result<String, ApiErr
         typ: "access".into(),
         jti: uuid::Uuid::new_v4().simple().to_string(),
     };
-    encode(&Header::new(JwtAlg::HS256), &claims, &EncodingKey::from_secret(s.jwt_secret.as_bytes())).map_err(|e| {
+    encode(
+        &Header::new(JwtAlg::HS256),
+        &claims,
+        &EncodingKey::from_secret(s.jwt_secret.as_bytes()),
+    )
+    .map_err(|e| {
         tracing::error!("jwt encode failed: {e}");
         ApiError::internal()
     })
@@ -96,8 +110,12 @@ pub fn decode_access_token(token: &str, s: &Settings) -> Result<String, ApiError
     v.set_required_spec_claims(&["exp", "sub", "iss"]);
     v.leeway = 0;
     v.validate_aud = false;
-    let data = decode::<AccessClaims>(token, &DecodingKey::from_secret(s.jwt_secret.as_bytes()), &v)
-        .map_err(|_| unauthorized())?;
+    let data = decode::<AccessClaims>(
+        token,
+        &DecodingKey::from_secret(s.jwt_secret.as_bytes()),
+        &v,
+    )
+    .map_err(|_| unauthorized())?;
     if data.claims.typ != "access" {
         return Err(unauthorized());
     }
@@ -116,7 +134,8 @@ pub fn hash_token(token: &str) -> String {
 }
 
 pub fn hmac_code(secret: &str, phone: &str, code: &str) -> String {
-    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC accepts any key length");
+    let mut mac =
+        Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC accepts any key length");
     mac.update(format!("{phone}:{code}").as_bytes());
     hex::encode(mac.finalize().into_bytes())
 }
@@ -162,7 +181,10 @@ mod tests {
     fn opaque_token_and_hashes() {
         let t = new_opaque_token();
         assert_eq!(t.len(), 43);
-        assert_eq!(hash_token("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            hash_token("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
         assert_eq!(hmac_code("k", "+1", "123456").len(), 64);
         assert!(constant_time_eq("a", "a") && !constant_time_eq("a", "b"));
     }

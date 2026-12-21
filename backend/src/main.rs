@@ -3,14 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use backend_rust::{
-    build_router,
-    config::Settings,
-    db,
-    deps::AppState,
-    google::GoogleVerifier,
-    otp::build_sender,
-    ratelimit::Limiters,
-    storage::Storage,
+    build_router, config::Settings, db, deps::AppState, google::GoogleVerifier, otp::build_sender,
+    ratelimit::Limiters, storage::Storage,
 };
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
@@ -19,7 +13,9 @@ use tracing_subscriber::EnvFilter;
 async fn main() {
     dotenvy::dotenv().ok();
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .init();
     if let Err(e) = run().await {
         tracing::error!("fatal: {e}");
@@ -37,7 +33,9 @@ async fn run() -> Result<(), String> {
         .connect(&settings.database_url)
         .await
         .map_err(|e| format!("cannot connect to PostgreSQL: {e}"))?;
-    db::init(&pool).await.map_err(|e| format!("schema setup failed: {e}"))?;
+    db::init(&pool)
+        .await
+        .map_err(|e| format!("schema setup failed: {e}"))?;
 
     let storage = Arc::new(Storage::new(&settings));
     storage.ensure_bucket().await?;
@@ -64,12 +62,17 @@ async fn run() -> Result<(), String> {
     });
 
     let addr = state.settings.bind_addr.clone();
-    let listener = tokio::net::TcpListener::bind(&addr).await.map_err(|e| format!("cannot bind {addr}: {e}"))?;
-    tracing::info!("listening on {addr}");
-    axum::serve(listener, build_router(state).into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(shutdown_signal())
+    let listener = tokio::net::TcpListener::bind(&addr)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("cannot bind {addr}: {e}"))?;
+    tracing::info!("listening on {addr}");
+    axum::serve(
+        listener,
+        build_router(state).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Resolves on Ctrl+C or, on Unix, SIGTERM (what Docker, systemd and `run-backend.sh stop` send).

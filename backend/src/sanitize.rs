@@ -4,7 +4,8 @@ use regex::Regex;
 use unicode_normalization::UnicodeNormalization;
 use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 
-pub static MARKUP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[A-Za-z/!?]").expect("valid regex"));
+pub static MARKUP: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"<[A-Za-z/!?]").expect("valid regex"));
 static BLANK_LINES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n{3,}").expect("valid regex"));
 
 fn is_invisible(c: char) -> bool {
@@ -37,7 +38,9 @@ pub fn clean_text(value: &str, multiline: bool) -> String {
     let v: String = value
         .nfc()
         .filter(|&c| !is_invisible(c))
-        .filter(|&c| c == '\n' || c == '\t' || c.general_category_group() != GeneralCategoryGroup::Other)
+        .filter(|&c| {
+            c == '\n' || c == '\t' || c.general_category_group() != GeneralCategoryGroup::Other
+        })
         .collect();
     if multiline {
         let v = collapse_spaces(&v.replace('\t', " "));

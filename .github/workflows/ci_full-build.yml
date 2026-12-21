@@ -84,7 +84,7 @@ jobs:
           filters: |
             backend:
               - 'backend/**'
-              - '.github/workflows/ci.yml'
+              - '.github/workflows/ci_full-build.yml'
 
   backend:
     name: Backend (fmt, check, clippy, test)
@@ -199,6 +199,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The partner map page runs from local JS libraries; the build fails until they are fetched (needs internet).
+      - name: Fetch offline map libraries (client-partner)
+        working-directory: client-partner
+        run: |
+          chmod +x gradlew
+          ./gradlew :partner:fetchOfflineAssets
+
       # ---- Tests: both clients ----
       - name: Test client-personal
         working-directory: client-personal
@@ -270,8 +277,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [ -z "$NTFY_TOPIC" ]; then
-            echo "::error::The NTFY_TOPIC secret is missing or empty. Add it under Settings > Secrets and variables > Actions."
-            exit 1
+            echo "::warning::The NTFY_TOPIC secret is missing or empty, so no phone notification was sent. Add it under Settings > Secrets and variables > Actions."
+            exit 0
           fi
           case " $RESULTS " in
             *" failure "*)   STATUS=failure;   TAG=x ;;

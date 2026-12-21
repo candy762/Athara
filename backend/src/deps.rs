@@ -34,11 +34,20 @@ pub struct ClientIp(pub String);
 impl FromRequestParts<AppState> for ClientIp {
     type Rejection = Infallible;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
         if state.settings.trust_proxy {
-            let forwarded = parts.headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()).unwrap_or("");
+            let forwarded = parts
+                .headers
+                .get("x-forwarded-for")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("");
             if !forwarded.is_empty() {
-                return Ok(ClientIp(forwarded.split(',').next().unwrap_or("").trim().to_string()));
+                return Ok(ClientIp(
+                    forwarded.split(',').next().unwrap_or("").trim().to_string(),
+                ));
             }
         }
         let ip = parts
@@ -59,9 +68,16 @@ pub struct CurrentUser(pub User);
 impl FromRequestParts<AppState> for CurrentUser {
     type Rejection = ApiError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
         let unauthorized = || ApiError::new(401, "UNAUTHORIZED");
-        let header = parts.headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok()).ok_or_else(unauthorized)?;
+        let header = parts
+            .headers
+            .get(AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .ok_or_else(unauthorized)?;
         let (scheme, token) = header.split_once(' ').ok_or_else(unauthorized)?;
         let token = token.trim();
         if !scheme.eq_ignore_ascii_case("bearer") || token.is_empty() {
@@ -69,6 +85,9 @@ impl FromRequestParts<AppState> for CurrentUser {
         }
         let user_id = decode_access_token(token, &state.settings)?;
         let mut conn = state.pool.acquire().await?;
-        users::get_by_id(&mut conn, &user_id).await?.map(CurrentUser).ok_or_else(unauthorized)
+        users::get_by_id(&mut conn, &user_id)
+            .await?
+            .map(CurrentUser)
+            .ok_or_else(unauthorized)
     }
 }

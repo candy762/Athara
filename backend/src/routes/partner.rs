@@ -17,9 +17,9 @@ use axum::{
 };
 use serde_json::Value;
 
-use crate::partner as svc;
 use crate::deps::{AppState, CurrentUser};
 use crate::errors::ApiError;
+use crate::partner as svc;
 use crate::posts;
 use crate::routes::me::{parse_range, set_header, ByteRange};
 use crate::schemas::Issues;
@@ -34,7 +34,12 @@ pub fn router(max_post_request_bytes: usize) -> Router<AppState> {
         .route("/v1/partner/activity", get(activity))
         .route("/v1/partner/reviews", get(reviews))
         .route("/v1/partner/demo-data", post(demo_data))
-        .route("/v1/partner/posts", post(create_post).layer(DefaultBodyLimit::max(max_post_request_bytes.saturating_add(MULTIPART_OVERHEAD))))
+        .route(
+            "/v1/partner/posts",
+            post(create_post).layer(DefaultBodyLimit::max(
+                max_post_request_bytes.saturating_add(MULTIPART_OVERHEAD),
+            )),
+        )
         .route("/v1/partner/posts/recent", get(recent_posts))
         .route("/v1/partner/posts/:post_id", patch(update_post))
         .route("/v1/feed/posts", get(feed))
@@ -62,7 +67,14 @@ fn lax_query_int(raw: &str) -> Option<i64> {
 }
 
 /// `Query(default, ge=min, le=max)`: records `WRONG_TYPE` for `name` and returns the default when it does not fit.
-fn int_param(q: &HashMap<String, String>, name: &str, default: i64, min: i64, max: i64, issues: &mut Issues) -> i64 {
+fn int_param(
+    q: &HashMap<String, String>,
+    name: &str,
+    default: i64,
+    min: i64,
+    max: i64,
+    issues: &mut Issues,
+) -> i64 {
     match q.get(name) {
         None => default,
         Some(raw) => match lax_query_int(raw) {
@@ -76,7 +88,12 @@ fn int_param(q: &HashMap<String, String>, name: &str, default: i64, min: i64, ma
 }
 
 /// `Query(default, max_length=max)`.
-fn str_param<'a>(q: &'a HashMap<String, String>, name: &str, max_len: usize, issues: &mut Issues) -> Option<&'a str> {
+fn str_param<'a>(
+    q: &'a HashMap<String, String>,
+    name: &str,
+    max_len: usize,
+    issues: &mut Issues,
+) -> Option<&'a str> {
     let v = q.get(name)?;
     if v.chars().count() > max_len {
         issues.push(name, "TOO_LONG");
@@ -85,7 +102,11 @@ fn str_param<'a>(q: &'a HashMap<String, String>, name: &str, max_len: usize, iss
     Some(v.as_str())
 }
 
-async fn dashboard(State(st): State<AppState>, CurrentUser(user): CurrentUser, query: Params) -> Result<Json<Value>, ApiError> {
+async fn dashboard(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    query: Params,
+) -> Result<Json<Value>, ApiError> {
     let q = params(query);
     let mut issues = Issues::default();
     let range = str_param(&q, "range", 8, &mut issues).unwrap_or("30d");
@@ -93,7 +114,11 @@ async fn dashboard(State(st): State<AppState>, CurrentUser(user): CurrentUser, q
     Ok(Json(svc::dashboard(&st.pool, &user, range).await?))
 }
 
-async fn upcoming(State(st): State<AppState>, CurrentUser(user): CurrentUser, query: Params) -> Result<Json<Value>, ApiError> {
+async fn upcoming(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    query: Params,
+) -> Result<Json<Value>, ApiError> {
     let q = params(query);
     let mut issues = Issues::default();
     let limit = int_param(&q, "limit", 5, 1, 50, &mut issues);
@@ -101,7 +126,11 @@ async fn upcoming(State(st): State<AppState>, CurrentUser(user): CurrentUser, qu
     Ok(Json(svc::upcoming_bookings(&st.pool, &user, limit).await?))
 }
 
-async fn activity(State(st): State<AppState>, CurrentUser(user): CurrentUser, query: Params) -> Result<Json<Value>, ApiError> {
+async fn activity(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    query: Params,
+) -> Result<Json<Value>, ApiError> {
     let q = params(query);
     let mut issues = Issues::default();
     let limit = int_param(&q, "limit", 10, 1, 50, &mut issues);
@@ -109,7 +138,11 @@ async fn activity(State(st): State<AppState>, CurrentUser(user): CurrentUser, qu
     Ok(Json(svc::activity(&st.pool, &user, limit).await?))
 }
 
-async fn reviews(State(st): State<AppState>, CurrentUser(user): CurrentUser, query: Params) -> Result<Json<Value>, ApiError> {
+async fn reviews(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    query: Params,
+) -> Result<Json<Value>, ApiError> {
     let q = params(query);
     let mut issues = Issues::default();
     let limit = int_param(&q, "limit", 20, 1, 50, &mut issues);
@@ -119,7 +152,10 @@ async fn reviews(State(st): State<AppState>, CurrentUser(user): CurrentUser, que
 }
 
 /// Development only (404 in production): fills an empty partner account with sample data.
-async fn demo_data(State(st): State<AppState>, CurrentUser(user): CurrentUser) -> Result<StatusCode, ApiError> {
+async fn demo_data(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+) -> Result<StatusCode, ApiError> {
     svc::seed_demo(&st.pool, &user, &st.settings, &st.storage).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -161,25 +197,39 @@ async fn update_post(
     } else {
         None
     };
-    Ok(Json(posts::update_caption(&st.pool, &user, &st.settings, &post_id, caption, place).await?))
+    Ok(Json(
+        posts::update_caption(&st.pool, &user, &st.settings, &post_id, caption, place).await?,
+    ))
 }
 
-async fn recent_posts(State(st): State<AppState>, CurrentUser(user): CurrentUser, query: Params) -> Result<Json<Value>, ApiError> {
+async fn recent_posts(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    query: Params,
+) -> Result<Json<Value>, ApiError> {
     let q = params(query);
     let mut issues = Issues::default();
     let limit = int_param(&q, "limit", 1, 1, 10, &mut issues);
     issues.finish()?;
-    Ok(Json(posts::recent(&st.pool, &user, &st.settings, limit).await?))
+    Ok(Json(
+        posts::recent(&st.pool, &user, &st.settings, limit).await?,
+    ))
 }
 
 /// Public feed for the personal app: any signed-in account can read it.
-async fn feed(State(st): State<AppState>, CurrentUser(_user): CurrentUser, query: Params) -> Result<Json<Value>, ApiError> {
+async fn feed(
+    State(st): State<AppState>,
+    CurrentUser(_user): CurrentUser,
+    query: Params,
+) -> Result<Json<Value>, ApiError> {
     let q = params(query);
     let mut issues = Issues::default();
     let limit = int_param(&q, "limit", 20, 1, 50, &mut issues);
     let before = str_param(&q, "before", 64, &mut issues);
     issues.finish()?;
-    Ok(Json(posts::feed(&st.pool, &st.settings, limit, before).await?))
+    Ok(Json(
+        posts::feed(&st.pool, &st.settings, limit, before).await?,
+    ))
 }
 
 /// A partner's logo, readable by any signed-in account (the feed header shows it). Only PARTNER accounts are served, and the
@@ -191,7 +241,10 @@ async fn partner_logo(
 ) -> Result<Response, ApiError> {
     let not_found = || ApiError::new(404, "NOT_FOUND");
     let mut conn = st.pool.acquire().await?;
-    let partner = crate::users::get_by_id(&mut conn, &partner_id).await?.filter(|u| u.account_type == "PARTNER").ok_or_else(not_found)?;
+    let partner = crate::users::get_by_id(&mut conn, &partner_id)
+        .await?
+        .filter(|u| u.account_type == "PARTNER")
+        .ok_or_else(not_found)?;
     drop(conn);
     if partner.logo_etag.is_none() {
         return Err(not_found());
@@ -220,7 +273,9 @@ async fn post_media(
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let not_found = || ApiError::new(404, "NOT_FOUND");
-    let (partner_id, mime) = posts::find_media(&st.pool, &post_id, &media_id).await?.ok_or_else(not_found)?;
+    let (partner_id, mime) = posts::find_media(&st.pool, &post_id, &media_id)
+        .await?
+        .ok_or_else(not_found)?;
     let key = posts::media_key(&partner_id, &post_id, &media_id, &mime).ok_or_else(not_found)?;
     let info = st.storage.head(&key).await?.ok_or_else(not_found)?;
     let size = info.size;
@@ -253,11 +308,19 @@ async fn post_media(
     let mut res = Response::new(Body::from_stream(upstream.bytes_stream()));
     *res.status_mut() = status;
     if status == StatusCode::PARTIAL_CONTENT {
-        set_header(&mut res, header::CONTENT_RANGE, &format!("bytes {start}-{}/{size}", start + len - 1));
+        set_header(
+            &mut res,
+            header::CONTENT_RANGE,
+            &format!("bytes {start}-{}/{size}", start + len - 1),
+        );
     }
     set_header(&mut res, header::CONTENT_TYPE, &mime);
     set_header(&mut res, header::CONTENT_LENGTH, &len.to_string());
-    set_header(&mut res, header::CACHE_CONTROL, "private, max-age=31536000, immutable");
+    set_header(
+        &mut res,
+        header::CACHE_CONTROL,
+        "private, max-age=31536000, immutable",
+    );
     set_header(&mut res, header::ETAG, &etag);
     set_header(&mut res, header::ACCEPT_RANGES, "bytes");
     if let Some(lm) = &last_modified {
@@ -271,7 +334,10 @@ mod tests {
     use super::*;
 
     fn q(pairs: &[(&str, &str)]) -> HashMap<String, String> {
-        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
     }
 
     #[test]
@@ -290,31 +356,54 @@ mod tests {
     fn int_params_enforce_bounds_and_defaults() {
         let mut issues = Issues::default();
         assert_eq!(int_param(&q(&[]), "limit", 5, 1, 50, &mut issues), 5);
-        assert_eq!(int_param(&q(&[("limit", "50")]), "limit", 5, 1, 50, &mut issues), 50);
+        assert_eq!(
+            int_param(&q(&[("limit", "50")]), "limit", 5, 1, 50, &mut issues),
+            50
+        );
         assert!(issues.list.is_empty());
         for bad in ["0", "51", "-1", "x"] {
             let mut issues = Issues::default();
             int_param(&q(&[("limit", bad)]), "limit", 5, 1, 50, &mut issues);
-            assert_eq!((issues.list[0].field.as_str(), issues.list[0].code.as_str()), ("limit", "WRONG_TYPE"), "{bad}");
+            assert_eq!(
+                (issues.list[0].field.as_str(), issues.list[0].code.as_str()),
+                ("limit", "WRONG_TYPE"),
+                "{bad}"
+            );
         }
     }
 
     #[test]
     fn offset_may_be_zero_but_not_negative() {
         let mut issues = Issues::default();
-        assert_eq!(int_param(&q(&[("offset", "0")]), "offset", 0, 0, 100_000, &mut issues), 0);
+        assert_eq!(
+            int_param(&q(&[("offset", "0")]), "offset", 0, 0, 100_000, &mut issues),
+            0
+        );
         assert!(issues.list.is_empty());
-        int_param(&q(&[("offset", "-1")]), "offset", 0, 0, 100_000, &mut issues);
+        int_param(
+            &q(&[("offset", "-1")]),
+            "offset",
+            0,
+            0,
+            100_000,
+            &mut issues,
+        );
         assert_eq!(issues.list.len(), 1);
     }
 
     #[test]
     fn string_params_have_a_max_length() {
         let mut issues = Issues::default();
-        assert_eq!(str_param(&q(&[("range", "30d")]), "range", 8, &mut issues), Some("30d"));
+        assert_eq!(
+            str_param(&q(&[("range", "30d")]), "range", 8, &mut issues),
+            Some("30d")
+        );
         assert_eq!(str_param(&q(&[]), "range", 8, &mut issues), None);
         assert!(issues.list.is_empty());
-        assert_eq!(str_param(&q(&[("range", "123456789")]), "range", 8, &mut issues), None);
+        assert_eq!(
+            str_param(&q(&[("range", "123456789")]), "range", 8, &mut issues),
+            None
+        );
         assert_eq!(issues.list[0].code, "TOO_LONG");
     }
 }
