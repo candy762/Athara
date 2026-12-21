@@ -336,6 +336,8 @@ private fun loadCamera(ctx: Context): CameraPosition? {
 @Composable
 internal fun MapScreen(post: PostMode? = null) {
     val context = LocalContext.current
+    // read via LocalConfiguration (recomposes on change); rememberUpdatedState keeps the map click listener current
+    val screenHeightDp by rememberUpdatedState(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -468,7 +470,7 @@ internal fun MapScreen(post: PostMode? = null) {
                     Transit.select(scope, m, transitUi, pid.removePrefix("transit:"), cardPadPx)
                 else if (transitUi.terminal != null) Transit.clear(m, transitUi)
                 // info sheet: opens for the newly selected pin; closes on un-select, on a terminal (own card) or on empty map
-                val sheetPx = (PlaceSheetSpec.heightDp(context.resources.configuration.screenHeightDp) + 24f) * context.resources.displayMetrics.density
+                val sheetPx = (PlaceSheetSpec.heightDp(screenHeightDp) + 24f) * context.resources.displayMetrics.density
                 if (pid == null || pid == before || pid.startsWith("transit:")) { selected = null; place = null }
                 else if (pid.startsWith("drop:")) {
                     place = null

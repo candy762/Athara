@@ -17,6 +17,19 @@ use serde_json::{json, Map, Value};
 use sqlx::{PgConnection, PgPool};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+/// (id, caption, created_at, location, latitude, longitude, places)
+type PostListRow = (
+    String,
+    Option<String>,
+    i64,
+    Option<String>,
+    Option<f64>,
+    Option<f64>,
+    Value,
+);
+/// (created_at, location, latitude, longitude, places)
+type PostCreatedRow = (i64, Option<String>, Option<f64>, Option<f64>, Value);
+
 use crate::config::Settings;
 use crate::db::now;
 use crate::deps::AppState;
@@ -286,7 +299,7 @@ pub async fn recent(
 ) -> Result<Value, ApiError> {
     require_partner(user)?;
     let mut conn = pool.acquire().await?;
-    let rows: Vec<(String, Option<String>, i64, Option<String>, Option<f64>, Option<f64>, Value)> = sqlx::query_as(
+    let rows: Vec<PostListRow> = sqlx::query_as(
         "SELECT id, caption, created_at, location, latitude, longitude, places FROM posts WHERE partner_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2",
     )
     .bind(&user.id)
@@ -354,7 +367,7 @@ pub async fn update_caption(
     require_partner(user)?;
     let caption = v::short(caption_raw, "caption", CAPTION_MAX, true)?;
     let mut conn = pool.acquire().await?;
-    let row: Option<(i64, Option<String>, Option<f64>, Option<f64>, Value)> =
+    let row: Option<PostCreatedRow> =
         sqlx::query_as("SELECT created_at, location, latitude, longitude, places FROM posts WHERE id = $1 AND partner_id = $2")
             .bind(post_id)
             .bind(&user.id)
@@ -638,7 +651,6 @@ pub async fn create_post(
     multipart: Option<Multipart>,
 ) -> Result<Value, ApiError> {
     require_partner(user)?;
-    let s = &*st.settings;
     let post_id = new_id();
     let folder = std::env::temp_dir().join(format!("athara-post-{post_id}"));
     let result = build(st, user, &post_id, &folder, multipart).await;
