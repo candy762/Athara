@@ -43,7 +43,7 @@ import java.net.URLEncoder
 import java.util.Locale
 
 /** What the sheet shows about a selected pin. [cat] is the pin category (see PinCats). */
-data class PlaceInfo(val pid: String, val name: String, val cat: String, val lat: Double, val lon: Double)
+data class PlaceInfo(val pid: String, val name: String, val cat: String, val lat: Double, val lon: Double, val icon: String = PinCats.glyph(cat))
 
 /** Plain-language wording for pin categories (no technical terms). */
 object PlaceLabels {
@@ -96,7 +96,7 @@ fun placeInfoOf(f: Feature?): PlaceInfo? {
     val g = f.geometry() as? Point ?: return null
     val cat = f.getStringProperty("cat") ?: "other"
     val name = f.getStringProperty("name")?.takeIf { it.isNotBlank() } ?: PlaceLabels.label(cat)
-    return PlaceInfo(pid, name, cat, g.latitude(), g.longitude())
+    return PlaceInfo(pid, name, cat, g.latitude(), g.longitude(), icon = f.getStringProperty("icon") ?: PinCats.glyph(cat))
 }
 
 /** Nudge the map so the selected pin stays visible above the sheet. */
@@ -133,8 +133,8 @@ fun PlaceSheet(
     val sheetH = PlaceSheetSpec.heightDp(LocalConfiguration.current.screenHeightDp).dp
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    val art = remember(info.cat) {
-        PinImages.illustration(AColor.parseColor(PinCats.COLOR[info.cat] ?: PinCats.DEFAULT), PinCats.glyph(info.cat), 252).asImageBitmap()
+    val art = remember(info.cat, info.icon) {
+        PinImages.illustration(AColor.parseColor(PinCats.COLOR[info.cat] ?: PinCats.DEFAULT), info.icon, 252).asImageBitmap()
     }
     val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, info.pid) {
         value = withContext(Dispatchers.IO) { PlacePhoto.find(info.name, info.lat, info.lon, info.cat)?.asImageBitmap() }

@@ -60,9 +60,12 @@ object PinAnim {
         val name = f.getStringProperty("name") ?: ""
         val cat = PoiPins.cat(cls)
         val id = f.id()
+        val icon = PoiFilter.optionFor(cls, f.getStringProperty("subclass") ?: "",
+            "$name ${f.getStringProperty("name_en") ?: ""}")?.icon
         return Feature.fromGeometry(Point.fromLngLat(g.longitude(), g.latitude())).also {
             it.addStringProperty("pid", "poi:" + (id ?: name))
             it.addStringProperty("cat", cat)
+            icon?.let { i -> it.addStringProperty("icon", i) }
             it.addStringProperty("name", name)
             it.addStringProperty("color", PinCats.COLOR[cat] ?: PinCats.DEFAULT)
             it.addNumberProperty("sc", 1f)
@@ -118,9 +121,10 @@ object PinAnim {
         val cat = f.getStringProperty("cat") ?: "other"
         val color = Color.parseColor(PinCats.COLOR[cat] ?: PinCats.DEFAULT)
         val g = ++gen
+        val glyph = f.getStringProperty("icon") ?: PinCats.glyph(cat)
         val frames = withContext(Dispatchers.Default) {
             (0 until FRAMES).map { i ->   // scale-up with a small spring overshoot; the ring fades in alongside
-                PinImages.makeSelected(color, PinCats.glyph(cat), easeOutBack(i / (FRAMES - 1f)))
+                PinImages.makeSelected(color, glyph, easeOutBack(i / (FRAMES - 1f)))
             }
         }
         val list = frames.mapIndexed { i, b -> "pinsel-$g-$i".also { n -> style.addImage(n, b) } }

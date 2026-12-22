@@ -4,6 +4,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -41,6 +45,7 @@ import org.maplibre.geojson.Point
  */
 class FilterOption(
     val label: String,
+    val icon: String,
     val tags: List<String> = emptyList(),
     val keywords: List<String> = emptyList(),
     val nameRequired: List<String> = emptyList(),
@@ -61,41 +66,41 @@ object FilterOptions {
     private val COFFEE = listOf("coffee", "kape", "kapé", "kapihan", "espresso", "barista", "roaster", "starbucks", "dunkin")
 
     val ALL = listOf(
-        FilterOption("Hotels", tags = listOf("hotel", "motel", "resort")),
-        FilterOption("Restaurants", tags = listOf("restaurant", "fast_food", "food_court")),
-        FilterOption("Cafés", tags = listOf("cafe"), nameExcluded = COFFEE),
-        FilterOption("Coffee Shops", tags = listOf("cafe"), nameRequired = COFFEE),
-        FilterOption("Bars", tags = listOf("bar", "pub", "beer", "biergarten", "nightclub")),
-        FilterOption("Bakeries", tags = listOf("bakery"), keywords = listOf("bakery", "panaderia", "bakeshop")),
-        FilterOption("Tourist Attractions", tags = listOf("attraction", "viewpoint", "monument", "castle", "ruins", "zoo",
+        FilterOption("Hotels", "lodging", tags = listOf("hotel", "motel", "resort")),
+        FilterOption("Restaurants", "restaurant", tags = listOf("restaurant", "fast_food", "food_court")),
+        FilterOption("Cafés", "cafe", tags = listOf("cafe"), nameExcluded = COFFEE),
+        FilterOption("Coffee Shops", "coffee", tags = listOf("cafe"), nameRequired = COFFEE),
+        FilterOption("Bars", "bar", tags = listOf("bar", "pub", "beer", "biergarten", "nightclub")),
+        FilterOption("Bakeries", "bakery", tags = listOf("bakery"), keywords = listOf("bakery", "panaderia", "bakeshop")),
+        FilterOption("Tourist Attractions", "attraction", tags = listOf("attraction", "viewpoint", "monument", "castle", "ruins", "zoo",
             "theme_park", "aquarium", "artwork", "memorial", "landmark")),
-        FilterOption("Museums", tags = listOf("museum", "gallery", "art_gallery")),
-        FilterOption("Beaches", tags = listOf("beach"), keywords = listOf("beach")),
-        FilterOption("Parks", tags = listOf("park", "playground", "garden", "dog_park", "nature_reserve", "picnic_site")),
-        FilterOption("Shopping Malls", tags = listOf("mall", "department_store"), keywords = listOf("mall")),
-        FilterOption("Supermarkets", tags = listOf("supermarket", "grocery"), keywords = listOf("supermarket")),
-        FilterOption("Convenience Stores", tags = listOf("convenience"),
+        FilterOption("Museums", "museum", tags = listOf("museum", "gallery", "art_gallery")),
+        FilterOption("Beaches", "beach", tags = listOf("beach"), keywords = listOf("beach")),
+        FilterOption("Parks", "park", tags = listOf("park", "playground", "garden", "dog_park", "nature_reserve", "picnic_site")),
+        FilterOption("Shopping Malls", "shopping_mall", tags = listOf("mall", "department_store"), keywords = listOf("mall")),
+        FilterOption("Supermarkets", "grocery", tags = listOf("supermarket", "grocery"), keywords = listOf("supermarket")),
+        FilterOption("Convenience Stores", "convenience", tags = listOf("convenience"),
             keywords = listOf("7-eleven", "7 eleven", "ministop", "familymart", "family mart", "convenience")),
-        FilterOption("Hospitals", tags = listOf("hospital", "clinic"), keywords = listOf("hospital")),
-        FilterOption("Pharmacies", tags = listOf("pharmacy", "chemist"),
+        FilterOption("Hospitals", "hospital", tags = listOf("hospital", "clinic"), keywords = listOf("hospital")),
+        FilterOption("Pharmacies", "pharmacy", tags = listOf("pharmacy", "chemist"),
             keywords = listOf("pharmacy", "botika", "drugstore", "mercury drug")),
-        FilterOption("ATMs", tags = listOf("atm")),
-        FilterOption("Banks", tags = listOf("bank")),
-        FilterOption("Gas Stations", tags = listOf("fuel", "gas", "gas_station"),
+        FilterOption("ATMs", "atm", tags = listOf("atm")),
+        FilterOption("Banks", "bank", tags = listOf("bank")),
+        FilterOption("Gas Stations", "fuel", tags = listOf("fuel", "gas", "gas_station"),
             keywords = listOf("petron", "shell", "caltex", "gas station")),
-        FilterOption("Parking Lots", tags = listOf("parking"), ownPins = listOf("parking")),
-        FilterOption("Airports", tags = listOf("airport", "aerodrome"), keywords = listOf("airport"),
+        FilterOption("Parking Lots", "parking", tags = listOf("parking"), ownPins = listOf("parking")),
+        FilterOption("Airports", "airport", tags = listOf("airport", "aerodrome"), keywords = listOf("airport"),
             ownPins = listOf("transit", "terminal")),
-        FilterOption("Bus Stations", tags = listOf("bus_station", "bus_stop", "bus"),
+        FilterOption("Bus Stations", "bus", tags = listOf("bus_station", "bus_stop", "bus"),
             ownPins = listOf("transit", "terminal", "jeepney", "tricycle", "uv")),
-        FilterOption("Train Stations", tags = listOf("railway", "subway", "tram_stop", "station"),
+        FilterOption("Train Stations", "rail", tags = listOf("railway", "subway", "tram_stop", "station"),
             ownPins = listOf("transit", "terminal")),
-        FilterOption("Ferry Terminals", tags = listOf("ferry_terminal"), keywords = listOf("ferry"),
+        FilterOption("Ferry Terminals", "ferry", tags = listOf("ferry_terminal"), keywords = listOf("ferry"),
             ownPins = listOf("transit", "terminal")),
-        FilterOption("Car Rentals", tags = listOf("car_rental"), keywords = listOf("car rental", "rent a car")),
-        FilterOption("Tourist Information Centers", tags = listOf("information", "tourist_information"),
+        FilterOption("Car Rentals", "car-rental", tags = listOf("car_rental"), keywords = listOf("car rental", "rent a car")),
+        FilterOption("Tourist Information Centers", "information", tags = listOf("information", "tourist_information"),
             keywords = listOf("tourist information", "visitor center", "visitor centre", "tourism office")),
-        FilterOption("Public Restrooms", tags = listOf("toilets", "toilet"),
+        FilterOption("Public Restrooms", "toilet", tags = listOf("toilets", "toilet"),
             keywords = listOf("restroom", "comfort room", "public toilet")),
     )
 }
@@ -167,6 +172,30 @@ object PoiFilter {
             }
         }
         return best
+    }
+
+    /** Image expression giving a basemap place its option's pin; [fallback] covers places no option matches. */
+    fun pinImage(fallback: Expression): Expression {
+        val args = ArrayList<Expression>()
+        for (key in listOf("subclass", "class")) for (o in FilterOptions.ALL) { // the more specific subclass wins
+            val parts = arrayListOf("""["in",["coalesce",["get","$key"],""],${lit(o.tags)}]""")
+            if (o.nameRequired.isNotEmpty()) parts.add(nameHas(o.nameRequired))
+            if (o.nameExcluded.isNotEmpty()) parts.add("""["!",${nameHas(o.nameExcluded)}]""")
+            args.add(Expression.raw("""["all",${parts.joinToString(",")}]"""))
+            args.add(Expression.literal("opt-${o.icon}"))
+        }
+        args.add(fallback)
+        return Expression.switchCase(*args.toTypedArray())
+    }
+
+    /** Kotlin twin of [pinImage], for the selected pin and the place sheet. */
+    fun optionFor(cls: String, subclass: String, name: String): FilterOption? {
+        val n = name.lowercase()
+        for (tag in listOf(subclass, cls)) FilterOptions.ALL.firstOrNull { o ->
+            tag in o.tags && (o.nameRequired.isEmpty() || o.nameRequired.any { it in n }) &&
+                o.nameExcluded.none { it in n }
+        }?.let { return it }
+        return null
     }
 
     /** True when a dropped pin's [title] matches at least one picked pill. */
@@ -246,7 +275,7 @@ fun FilterBar(ui: FilterUi, onChange: () -> Unit, modifier: Modifier = Modifier)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items(ordered, key = { it.label }) { o ->
-            FilterPill(o.label, o.label in ui.options, Modifier.animateItem()) {
+            FilterPill(o.label, o.icon, o.label in ui.options, Modifier.animateItem()) {
                 ui.toggleOption(o.label)
                 scope.launch { list.animateScrollToItem(0) } // picked pills are moved to the front: show them
                 onChange()
@@ -256,7 +285,7 @@ fun FilterBar(ui: FilterUi, onChange: () -> Unit, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun FilterPill(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun FilterPill(text: String, icon: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val fg = if (selected) Color.White else Color(0xFF1F2937)
     Surface(
         modifier = modifier,
@@ -269,6 +298,8 @@ private fun FilterPill(text: String, selected: Boolean, modifier: Modifier = Mod
             Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(MapIcons.vector(icon), contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
             Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }

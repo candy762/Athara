@@ -34,6 +34,10 @@ object PinCats {
     )
     fun glyph(cat: String) = when {
         cat.startsWith("entrance") -> "entrance"
+        cat == "food" -> "restaurant"
+        cat == "health" -> "hospital"
+        cat == "transit" || cat == "terminal" -> "bus"
+        cat == "civic" -> "town-hall"
         else -> cat
     }
 }
@@ -191,57 +195,9 @@ object PinImages {
         val s = paint(fg, Paint.Style.STROKE, 3.2f)
         val thin = paint(fg, Paint.Style.STROKE, 2.4f)
         c.save(); c.translate(cx, cy)
-        when (kind) {
-            "lodging" -> { // bed
-                c.drawRoundRect(-17f, -11f, -13.5f, 10f, 1.5f, 1.5f, f)
-                c.drawRoundRect(-17f, 2f, 17f, 8.5f, 1.5f, 1.5f, f)
-                c.drawRoundRect(-12f, -5f, -3f, 0.5f, 2f, 2f, f)
-                c.drawRoundRect(-1f, -4f, 17f, 0.5f, 2f, 2f, f)
-            }
-            "food" -> { // fork + knife
-                for (x in floatArrayOf(-9f, -6f, -3f)) c.drawLine(x, -12f, x, -3f, thin)
-                c.drawLine(-9f, -3f, -3f, -3f, thin)
-                c.drawLine(-6f, -3f, -6f, 13f, s)
-                c.drawRoundRect(5f, -12f, 10f, 3f, 2.5f, 2.5f, f)
-                c.drawLine(7.5f, 1f, 7.5f, 13f, s)
-            }
-            "bar" -> { // cocktail glass
-                c.drawPath(Path().apply { moveTo(-13f, -11f); lineTo(13f, -11f); lineTo(0f, 3f); close() }, f)
-                c.drawLine(0f, 3f, 0f, 12f, s)
-                c.drawLine(-7f, 12f, 7f, 12f, s)
-            }
-            "shop" -> { // shopping bag
-                c.drawRoundRect(-12f, -4f, 12f, 12f, 3f, 3f, f)
-                c.drawArc(RectF(-6f, -12f, 6f, 1f), 180f, 180f, false, s)
-            }
-            "parking" -> {
-                val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = fg; textSize = 34f; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-                c.drawText("P", 0f, 12f, tp)
-            }
-            "park" -> { // tree
-                c.drawCircle(0f, -4f, 10f, f)
-                c.drawRect(-2f, 3f, 2f, 13f, f)
-            }
-            "health" -> { // cross
-                c.drawRoundRect(-3.5f, -13f, 3.5f, 13f, 1.5f, 1.5f, f)
-                c.drawRoundRect(-13f, -3.5f, 13f, 3.5f, 1.5f, 1.5f, f)
-            }
-            "transit" -> { // bus
-                c.drawRoundRect(-12f, -12f, 12f, 9f, 4f, 4f, f)
-                c.drawRect(-8f, -8f, 8f, -1f, paint(bg))
-                c.drawCircle(-7f, 12f, 3f, f); c.drawCircle(7f, 12f, 3f, f)
-            }
-            "school" -> { // mortarboard
-                c.drawPath(Path().apply { moveTo(0f, -12f); lineTo(15f, -5f); lineTo(0f, 2f); lineTo(-15f, -5f); close() }, f)
-                c.drawPath(Path().apply { moveTo(-8f, 0f); lineTo(-8f, 6f); quadTo(0f, 13f, 8f, 6f); lineTo(8f, 0f) }, thin)
-                c.drawLine(13f, -4f, 13f, 6f, thin)
-            }
-            "civic" -> { // building with columns
-                c.drawPath(Path().apply { moveTo(-14f, -4f); lineTo(0f, -13f); lineTo(14f, -4f); close() }, f)
-                for (x in floatArrayOf(-10f, -2f, 6f)) c.drawRect(x, -1f, x + 4f, 9f, f)
-                c.drawRect(-14f, 10f, 14f, 13f, f)
-            }
+        if (MapIcons.has(kind)) {
+            for (p in MapIcons.paths(kind, 28f)) c.drawPath(p, f)
+        } else when (kind) {
             "entrance" -> { // door with an arrow going in
                 c.drawRoundRect(RectF(-1f, -13f, 13f, 13f), 2f, 2f, thin)
                 c.drawLine(-15f, 0f, 3f, 0f, s)
@@ -265,11 +221,6 @@ object PinImages {
                 c.drawLine(-7f, -4f, 0f, 8f, thin)
                 c.drawRoundRect(3f, -5f, 15f, 5f, 3f, 3f, f)
                 c.drawCircle(11f, 8f, 3.2f, f)
-            }
-            "terminal" -> { // bus front: reads as "terminal"
-                c.drawRoundRect(-12f, -12f, 12f, 9f, 4f, 4f, f)
-                c.drawRect(-8f, -8f, 8f, -1f, paint(bg))
-                c.drawCircle(-7f, 12f, 3f, f); c.drawCircle(7f, 12f, 3f, f)
             }
             "drop" -> { c.drawCircle(0f, 0f, 7f, f) }
             else -> { c.drawCircle(0f, 0f, 6f, f) }
@@ -323,6 +274,10 @@ object PinSymbols {
         PinCats.COLOR.forEach { (cat, hex) ->
             style.addImage("pin-$cat", PinImages.make(Color.parseColor(hex), PinCats.glyph(cat)))
         }
+        for (o in FilterOptions.ALL) {
+            val hex = PinCats.COLOR[PoiPins.cat(o.tags.first())] ?: PinCats.DEFAULT
+            style.addImage("opt-${o.icon}", PinImages.make(Color.parseColor(hex), o.icon))
+        }
         if (style.getSource(SOURCE) == null)
             style.addSource(GeoJsonSource(SOURCE, FeatureCollection.fromFeatures(emptyList<Feature>())))
         if (style.getLayer(LAYER) != null) return
@@ -373,7 +328,7 @@ object PoiPins {
     }
 
     fun restyle(style: Style) {
-        val image = byClass { "pin-$it" }
+        val image = PoiFilter.pinImage(byClass { "pin-$it" })
         val color = Expression.toColor(byClass { PinCats.COLOR[it] ?: PinCats.DEFAULT })
         for (l in layers(style)) l.setProperties(
             iconImage(image),
