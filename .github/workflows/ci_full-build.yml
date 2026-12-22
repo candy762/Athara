@@ -19,7 +19,7 @@ name: CI
 #
 # build-backend-arm64 cross-compiles a static aarch64 (musl) binary for the phone (proot-distro
 # Ubuntu) and uploads it as the "backend-aarch64" artifact (a .tar.gz, which keeps the +x bit).
-# Runs on backend changes, or manually. It does not wait for the tests.
+# Runs on every push, pull request and manual run (not "fix_format"). It does not wait for the tests.
 #
 # One notification at the end reports the combined result of every job.
 
@@ -146,8 +146,7 @@ jobs:
   # Static aarch64 binary for the phone. musl + cargo-zigbuild = no glibc version dependency.
   build-backend-arm64:
     name: Build backend (aarch64 for phone)
-    needs: changes
-    if: ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && !inputs.fix_format) || needs.changes.outputs.backend == 'true') }}
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.fix_format) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
