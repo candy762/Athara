@@ -196,7 +196,7 @@ internal fun PostScreen(
                         location = d.location, showcasePaths = d.showcasePaths, categories = d.categories,
                         ctaType = d.ctaType, ctaLabel = d.ctaLabel, ctaValue = d.ctaValue,
                         ctaIcon = d.ctaIcon, ctaStyle = d.ctaStyle, ctaColor = d.ctaColor, ctaExternal = d.ctaExternal,
-                        scope = d.scope, createdAt = System.currentTimeMillis() / 1000, places = d.places,
+                        scope = d.scope, createdAt = System.currentTimeMillis() / 1000, places = d.places, details = d.details,
                     )
                     reload()
                     posts.add(0, created)
@@ -222,7 +222,7 @@ internal fun PostScreen(
                             location = d.location, showcasePaths = d.showcasePaths, categories = d.categories,
                             ctaType = d.ctaType, ctaLabel = d.ctaLabel, ctaValue = d.ctaValue,
                             ctaIcon = d.ctaIcon, ctaStyle = d.ctaStyle, ctaColor = d.ctaColor, ctaExternal = d.ctaExternal,
-                            scope = d.scope, places = d.places,
+                            scope = d.scope, places = d.places, details = d.details,
                         )
                         updated = posts[i]
                     }

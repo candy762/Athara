@@ -21,7 +21,7 @@ internal fun createPostFromDraft(context: Context, scope: CoroutineScope, ownerK
         location = d.location, showcasePaths = d.showcasePaths, categories = d.categories,
         ctaType = d.ctaType, ctaLabel = d.ctaLabel, ctaValue = d.ctaValue,
         ctaIcon = d.ctaIcon, ctaStyle = d.ctaStyle, ctaColor = d.ctaColor, ctaExternal = d.ctaExternal,
-        scope = d.scope, createdAt = System.currentTimeMillis() / 1000, places = d.places,
+        scope = d.scope, createdAt = System.currentTimeMillis() / 1000, places = d.places, details = d.details,
     )
     stored.add(0, created)
     ShowcaseCardStore.save(context, ownerKey, stored)

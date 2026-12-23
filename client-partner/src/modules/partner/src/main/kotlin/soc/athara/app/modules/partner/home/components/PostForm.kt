@@ -1,5 +1,6 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.material.icons.outlined.Tour
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -141,6 +142,7 @@ private enum class ShowcaseCardCategory(val key: String, val label: Int, val ico
     Cafe("cafe", R.string.partner_showcase_card_cat_cafe, Icons.Outlined.LocalCafe),
     Bar("bar", R.string.partner_showcase_card_cat_bar, Icons.Outlined.LocalBar),
     Hotel("hotel", R.string.partner_showcase_card_cat_hotel, Icons.Outlined.Hotel),
+    Tour("tour", R.string.partner_cat_tour, Icons.Outlined.Tour),
 }
 
 
@@ -165,6 +167,7 @@ internal data class ShowcaseCardDraft(
     val scope: String,
     /** Places picked on the map (first = main, its name is [location]); empty when the location is plain text. */
     val places: List<PostPlace> = emptyList(),
+    val details: Map<String, String> = emptyMap(),
 )
 
 
@@ -206,7 +209,13 @@ internal fun PostForm(
     var ctaOpen by remember { mutableStateOf(!start?.ctaType.isNullOrBlank()) }
     val cta = remember { CtaFormState(start).also { if (it.label.isBlank()) it.label = context.getString(it.dest.suggestions.first()) } }
     var imagePath by remember { mutableStateOf(draft?.imagePath ?: originalPath) }
-    val categories = remember { mutableStateListOf<String>().apply { addAll(start?.categories.orEmpty()) } }
+    val typePrefs = remember { context.getSharedPreferences("partner_post_type", Context.MODE_PRIVATE) }
+    var type by remember {
+        mutableStateOf(if (start != null) start.categories.firstOrNull() else typePrefs.getString(ownerKey, null))
+    }
+    val details = remember { mutableStateMapOf<String, String>().apply { putAll(start?.details.orEmpty()) } }
+    val kind = details[PostDetails.KIND] ?: "update"
+    val allDetails: () -> Map<String, String> = { PostDetails.clean(type, details.toMap() + (PostDetails.KIND to (details[PostDetails.KIND] ?: "update"))) }
     var importing by remember { mutableIntStateOf(0) }
     var confirmDelete by remember { mutableStateOf(false) }
     var previewing by remember { mutableStateOf(false) }
@@ -270,10 +279,10 @@ internal fun PostForm(
             initial?.id ?: 0L, header.trim(), description.trim(), imagePath = imagePath, likes = initial?.likes ?: 0,
             location = places.firstOrNull()?.name ?: initial?.location?.ifBlank { null } ?: defaultLocation.trim(),
             showcasePaths = scopedShowcasePhotos(ShowcaseCardStore.load(context, ownerKey), postScope).map { it.first },
-            categories = categories.toList(),
+            categories = listOfNotNull(type),
             ctaType = if (ctaOpen) cta.dest.key else "", ctaLabel = cta.label.trim(), ctaValue = cta.value.trim(),
             ctaIcon = cta.icon, ctaStyle = "filled", ctaColor = DefaultCtaColor, ctaExternal = cta.external,
-            scope = postScope, places = places,
+            scope = postScope, places = places, details = allDetails(),
         )
     }
     val saveDraft: () -> Unit = {
@@ -289,17 +298,18 @@ internal fun PostForm(
             if (originalPath != null && originalPath != featuredPath) deleteShowcaseCardImage(originalPath)
             if (draftPath != featuredPath && draftPath != originalPath) deleteShowcaseCardImage(draftPath)
             PostDraftStore.clear(context, ownerKey, initial?.id)
+            typePrefs.edit().putString(ownerKey, type).apply()
             // Isolated: the post keeps exactly the photos on its own Showcase list, read now (newest first).
             val attached = scopedShowcasePhotos(ShowcaseCardStore.load(context, ownerKey), postScope).map { it.first }
             onSave(
                 ShowcaseCardDraft(
                     header = header.trim(), tagline = description.trim(), imagePath = featuredPath,
-                    location = "", showcasePaths = attached, categories = categories.toList(),
+                    location = "", showcasePaths = attached, categories = listOfNotNull(type),
                     ctaType = if (ctaOpen) cta.dest.key else "", ctaLabel = cta.label.trim(),
                     ctaValue = if (cta.dest.input == CtaInput.None) "" else cta.value.trim(),
                     ctaIcon = cta.icon, ctaStyle = "filled", ctaColor = DefaultCtaColor,
                     ctaExternal = cta.dest == CtaDest.Web && cta.external,
-                    scope = postScope,
+                    scope = postScope, details = allDetails(),
                 ),
             )
         }
@@ -320,12 +330,12 @@ internal fun PostForm(
                 IconButton(onClick = cancel, modifier = Modifier.align(Alignment.CenterStart)) {
                     Icon(Icons.Outlined.Close, stringResource(R.string.partner_showcase_card_close), tint = PartnerColors.textPrimary)
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        stringResource(titleRes),
-                        color = PartnerColors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                    )
-                }
+                // Sits right after the close button, which is 48 dp wide.
+                Text(
+                    stringResource(titleRes),
+                    color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.align(Alignment.CenterStart).padding(start = 44.dp),
+                )
                 Text(
                     stringResource(R.string.partner_post_preview),
                     color = PartnerColors.textPrimary.copy(alpha = if (valid) 1f else 0.35f),
@@ -367,11 +377,43 @@ internal fun PostForm(
                     Modifier.fillMaxSize()
                         .padding(top = if (typing) 0.dp else photoHeight - overlap)
                         .clip(RoundedCornerShape(topStart = overlap, topEnd = overlap))
-                        .background(Neu.background)
+                        .background(MaterialTheme.colorScheme.background)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp),
                 ) {
                     Spacer(Modifier.height(8.dp))
+                    KindTabs(kind) { details[PostDetails.KIND] = it }
+
+                    FormSection(stringResource(R.string.partner_showcase_card_description), stringResource(R.string.partner_showcase_card_required)) {
+                        FormTextField(
+                            description, { description = it.take(DescriptionLimit) },
+                            stringResource(R.string.partner_showcase_card_description_hint),
+                            singleLine = false, minHeight = 96.dp, footer = "${description.length} / $DescriptionLimit",
+                        )
+                    }
+
+                    FormSection(stringResource(R.string.partner_showcase_card_field_name), stringResource(R.string.partner_showcase_card_optional)) {
+                        FormTextField(
+                            header, { header = it.take(HeaderLimit) }, stringResource(R.string.partner_showcase_card_title_hint),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        )
+                    }
+
+                    FormSection(stringResource(R.string.partner_field_business), stringResource(R.string.partner_showcase_card_optional)) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ShowcaseCardCategory.entries.forEach { c ->
+                                val selected = c.key == type
+                                CategoryChip(
+                                    label = stringResource(c.label), icon = c.icon, selected = selected,
+                                    onClick = { type = if (selected) null else c.key },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        PostDetails.Fields(type, details) { key, value -> details[key] = value }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
                     LocationPicker(
                         place = places.firstOrNull(),
                         plainText = initial?.location?.ifBlank { null } ?: defaultLocation,
@@ -389,36 +431,6 @@ internal fun PostForm(
                                 ShowcaseThumb(path, onRemove = null, onClick = { pickerCardId = cardId; showShowcasePicker = true })
                             }
                             AddMoreTile(R.string.partner_showcase_card_add_more, onClick = { pickerCardId = null; showShowcasePicker = true })
-                        }
-                    }
-
-                    FormSection(stringResource(R.string.partner_showcase_card_field_name), stringResource(R.string.partner_showcase_card_optional)) {
-                        FormTextField(
-                            header, { header = it.take(HeaderLimit) }, stringResource(R.string.partner_showcase_card_title_hint),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                            footer = "${header.length} / $HeaderLimit",
-                        )
-                    }
-
-
-                    FormSection(stringResource(R.string.partner_showcase_card_description), stringResource(R.string.partner_showcase_card_required)) {
-                        FormTextField(
-                            description, { description = it.take(DescriptionLimit) },
-                            stringResource(R.string.partner_showcase_card_description_hint),
-                            singleLine = false, minHeight = 120.dp, footer = "${description.length} / $DescriptionLimit",
-                        )
-                    }
-
-                    FormSection(stringResource(R.string.partner_showcase_card_categories), stringResource(R.string.partner_showcase_card_optional)) {
-                    
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ShowcaseCardCategory.entries.forEach { c ->
-                                val selected = c.key in categories
-                                CategoryChip(
-                                    label = stringResource(c.label), icon = c.icon, selected = selected,
-                                    onClick = { if (selected) categories.remove(c.key) else categories.add(c.key) },
-                                )
-                            }
                         }
                     }
 
@@ -443,15 +455,11 @@ internal fun PostForm(
                             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp),
                         )
                     }
-                    // Room for the floating pill, so the last item can scroll clear of it.
-                    Spacer(Modifier.height(72.dp))
+                    Spacer(Modifier.height(24.dp))
                 }
-
-                DraftSaveSwitch(
-                    draftEnabled = importing == 0, saveEnabled = valid, onDraft = saveDraft, onSave = publish,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 12.dp),
-                )
             }
+
+            BottomBar(draftEnabled = importing == 0, publishEnabled = valid, onDraft = saveDraft, onPublish = publish)
         }
     }
 
@@ -484,7 +492,7 @@ private fun CollapsibleSection(
     open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit,
 ) {
     val rotation by animateFloatAsState(if (open) 180f else 0f, label = "sectionChevron")
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp).neu(20.dp, pressed = open).animateContentSize()) {
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp).flat(20.dp, selected = open).animateContentSize()) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onToggle).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -553,31 +561,47 @@ private fun PublishButton(label: String, enabled: Boolean, onClick: () -> Unit, 
     }
 }
 
-/** One floating pill holding both actions, styled like a switch: "Save" is always solid black. */
 @Composable
-private fun DraftSaveSwitch(
-    draftEnabled: Boolean, saveEnabled: Boolean, onDraft: () -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier,
-) {
-    val pill = RoundedCornerShape(50)
+private fun KindTabs(selected: String, onSelect: (String) -> Unit) {
+    val accent = formAccent()
+    Row(Modifier.fillMaxWidth()) {
+        PostDetails.KINDS.forEach { (key, label) ->
+            val on = key == selected
+            Column(
+                Modifier.weight(1f).clickable(role = Role.Tab) { onSelect(key) }.padding(top = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    stringResource(label), color = if (on) accent else PartnerColors.textSecondary,
+                    fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                )
+                Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(if (on) 3.dp else 1.dp).background(if (on) accent else PartnerColors.divider))
+            }
+        }
+    }
+}
+
+/** "Save draft" is the quiet action, "Publish" the main one. */
+@Composable
+private fun BottomBar(draftEnabled: Boolean, publishEnabled: Boolean, onDraft: () -> Unit, onPublish: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().height(36.dp).shadow(8.dp, pill).clip(pill)
-            .background(PartnerColors.cardSurface).padding(3.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.weight(1f).fillMaxHeight().clip(pill).clickable(enabled = draftEnabled, role = Role.Button, onClick = onDraft),
+            Modifier.weight(1f).height(48.dp).clickable(enabled = draftEnabled, role = Role.Button, onClick = onDraft),
+            contentAlignment = Alignment.Center,
+        ) { Text(stringResource(R.string.partner_post_draft), color = PartnerColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+        Box(
+            Modifier.weight(2f).height(48.dp).clip(RoundedCornerShape(8.dp))
+                .background(formAccent().copy(alpha = if (publishEnabled) 1f else 0.4f))
+                .clickable(enabled = publishEnabled, role = Role.Button, onClick = onPublish),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                stringResource(R.string.partner_post_draft), color = PartnerColors.textPrimary,
-                fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                stringResource(R.string.partner_add_post_publish), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                color = if (PartnerColors.isDark) Color(0xFF0F1415) else Color.White,
             )
-        }
-        Box(
-            Modifier.weight(1f).fillMaxHeight().clip(pill).background(Color.Black)
-                .clickable(enabled = saveEnabled, role = Role.Button, onClick = onSave),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(stringResource(R.string.partner_post_save), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -673,9 +697,9 @@ private fun CategoryChip(label: String, icon: ImageVector, selected: Boolean, on
     val shape = RoundedCornerShape(50)
     Row(
         Modifier.clip(shape)
-            .background(if (selected) PartnerColors.accent else Color.Transparent)
-            .border(1.dp, if (selected) PartnerColors.accent else PartnerColors.divider, shape)
-            .clickable(role = Role.Checkbox, onClick = onClick)
+            .background(if (selected) formAccent() else Color.Transparent)
+            .border(1.dp, if (selected) formAccent() else PartnerColors.divider, shape)
+            .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -700,7 +724,7 @@ internal fun FormTextField(
     val shape = RoundedCornerShape(18.dp)
     val border = if (isError) MaterialTheme.colorScheme.error else PartnerColors.divider
     Column(
-        (if (neu) Modifier.fillMaxWidth().neu(18.dp, pressed = true)
+        (if (neu) Modifier.fillMaxWidth().flat(18.dp)
         else Modifier.fillMaxWidth().clip(shape).background(PartnerColors.cardSurface).border(1.dp, border, shape)).padding(16.dp),
     ) {
         Box(Modifier.fillMaxWidth().heightIn(min = minHeight)) {

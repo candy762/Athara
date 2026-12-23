@@ -84,7 +84,7 @@ internal fun LocationPicker(
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    val accent = if (PartnerColors.isDark) Color(0xFF4FB3E8) else Color(0xFF0077B6)
+    val accent = formAccent()
     var expanded by remember { mutableStateOf(true) }
     var changing by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -142,7 +142,7 @@ internal fun LocationPicker(
     }
 
     Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp).neu(20.dp, pressed = expanded).padding(14.dp),
+        Modifier.fillMaxWidth().padding(top = 8.dp).flat(12.dp).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }, verticalAlignment = Alignment.CenterVertically) {
@@ -161,7 +161,7 @@ internal fun LocationPicker(
             Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (place == null || changing) {
                     Row(
-                        Modifier.fillMaxWidth().neu(14.dp, pressed = true).padding(start = 12.dp),
+                        Modifier.fillMaxWidth().flat(14.dp).padding(start = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Outlined.LocationOn, null, tint = accent, modifier = Modifier.size(22.dp))
@@ -177,7 +177,7 @@ internal fun LocationPicker(
                             )
                         }
                         Box(
-                            Modifier.padding(6.dp).size(36.dp).neu(12.dp, pressed = locating).clip(RoundedCornerShape(12.dp))
+                            Modifier.padding(6.dp).size(36.dp).flat(12.dp, selected = locating).clip(RoundedCornerShape(12.dp))
                                 .clickable(enabled = !locating, onClick = onCurrent),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -188,7 +188,7 @@ internal fun LocationPicker(
                     hits.forEach { hit ->
                         PlaceRow(
                             hit.name, accent,
-                            Modifier.neu(14.dp).clip(RoundedCornerShape(14.dp))
+                            Modifier.flat(14.dp).clip(RoundedCornerShape(14.dp))
                                 .clickable { choose(PostPlace(hit.name, hit.lat, hit.lon)) }.padding(8.dp),
                         )
                     }
@@ -196,12 +196,12 @@ internal fun LocationPicker(
                     if (place == null && plainText.isNotBlank()) {
                         Text(plainText, color = PartnerColors.textSecondary, fontSize = 13.sp)
                     }
-                    NeuButton(stringResource(R.string.partner_location_open_map), accent, onOpenMap)
+                    FlatButton(stringResource(R.string.partner_location_open_map), accent, onOpenMap)
                 } else {
                     PlaceRow(place.name, accent)
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        NeuButton(stringResource(R.string.partner_location_change), accent, { changing = true })
-                        NeuButton(stringResource(R.string.partner_location_remove), accent, { choose(null) })
+                        FlatButton(stringResource(R.string.partner_location_change), accent, { changing = true })
+                        FlatButton(stringResource(R.string.partner_location_remove), accent, { choose(null) })
                     }
                     MapPreview(place, accent, onOpenMap)
                 }
@@ -216,7 +216,7 @@ private fun PlaceRow(fullName: String, accent: Color, modifier: Modifier = Modif
     val details = fullName.substringAfter(", ", "")
     Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(40.dp).neu(12.dp),
+            Modifier.size(40.dp).flat(12.dp),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Outlined.LocationOn, null, tint = accent) }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -234,7 +234,7 @@ private fun MapPreview(place: PostPlace, accent: Color, onClick: () -> Unit) {
     val context = LocalContext.current
     val density = LocalDensity.current
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(140.dp).neu(16.dp).padding(6.dp).clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().height(140.dp).flat(16.dp).padding(6.dp).clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

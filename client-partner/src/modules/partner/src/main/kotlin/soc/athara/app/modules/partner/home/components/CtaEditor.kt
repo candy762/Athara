@@ -118,10 +118,10 @@ internal fun CtaEditor(s: CtaFormState) {
         // Tells the partner exactly what travelers get.
         val outcomeRes = if (s.dest == CtaDest.Web && !s.external) R.string.partner_cta_out_app else s.dest.outcome
         Row(
-            Modifier.fillMaxWidth().neu(10.dp, pressed = true).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().flat(10.dp).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.SubdirectoryArrowRight, null, tint = PartnerColors.accent, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+            Icon(Icons.Outlined.SubdirectoryArrowRight, null, tint = formAccent(), modifier = Modifier.padding(end = 8.dp).size(18.dp))
             val shown = if (s.dest.input in listOf(CtaInput.Url, CtaInput.Phone, CtaInput.Email) && s.value.isNotBlank()) " · ${s.value.trim()}" else ""
             Text(stringResource(outcomeRes) + shown, color = PartnerColors.textSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f))
             if (s.dest == CtaDest.Web) BrowserPill(stringResource(R.string.partner_cta_browser), on = s.external) { s.external = !s.external }
@@ -167,7 +167,7 @@ internal fun CtaEditor(s: CtaFormState) {
                     }
                 }
             },
-            containerColor = Neu.background,
+            containerColor = MaterialTheme.colorScheme.background,
             confirmButton = { TextButton({ iconsDialog = false }) { Text(stringResource(R.string.partner_cta_done)) } },
         )
     }
@@ -178,7 +178,7 @@ internal fun CtaEditor(s: CtaFormState) {
 private fun CtaStep(n: Int, label: Int) {
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(22.dp).clip(CircleShape).background(PartnerColors.tealMid), contentAlignment = Alignment.Center) {
-            Text("$n", color = PartnerColors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("$n", color = formAccent(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(stringResource(label), color = PartnerColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
     }
@@ -192,11 +192,11 @@ private fun CtaSubtitle(label: Int) {
 @Composable
 private fun DestCard(dest: CtaDest, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.heightIn48().neu(14.dp, pressed = selected).clip(RoundedCornerShape(14.dp))
+        modifier.heightIn48().flat(14.dp, selected = selected).clip(RoundedCornerShape(14.dp))
             .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(dest.icon, null, tint = if (selected) PartnerColors.accent else PartnerColors.textPrimary, modifier = Modifier.size(20.dp))
+        Icon(dest.icon, null, tint = if (selected) formAccent() else PartnerColors.textPrimary, modifier = Modifier.size(20.dp))
         Text(stringResource(dest.label), color = PartnerColors.textPrimary, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp), maxLines = 1)
     }
 }
@@ -207,12 +207,12 @@ private fun Modifier.heightIn48(): Modifier = this.height(52.dp)
 private fun IconTile(selected: Boolean, description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
-        Modifier.size(44.dp).neu(12.dp, pressed = selected).clip(shape)
+        Modifier.size(44.dp).flat(12.dp, selected = selected).clip(shape)
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides PartnerColors.accent,
+            androidx.compose.material3.LocalContentColor provides formAccent(),
         ) { content() }
     }
 }
@@ -222,7 +222,7 @@ private fun PlusTile(description: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val size = 44.dp
     Box(
-        Modifier.size(size).neu(12.dp).clip(shape)
+        Modifier.size(size).flat(12.dp).clip(shape)
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { Icon(Icons.Outlined.Add, null, tint = PartnerColors.textPrimary, modifier = Modifier.size(20.dp)) }
@@ -237,10 +237,10 @@ private fun CtaTextOptions(options: List<CtaOption>) {
     WrapRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         options.forEach { o ->
             Box(
-                Modifier.neu(8.dp, pressed = o.selected).clip(shape)
+                Modifier.flat(8.dp, pressed = o.selected).clip(shape)
                     .clickable(role = Role.Button, onClick = o.onClick).padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Text(o.text, color = PartnerColors.accent, fontSize = 14.sp, fontWeight = if (o.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                Text(o.text, color = formAccent(), fontSize = 14.sp, fontWeight = if (o.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             }
         }
     }
@@ -251,9 +251,9 @@ private fun CtaTextOptions(options: List<CtaOption>) {
 private fun BrowserPill(text: String, on: Boolean, onToggle: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
-        Modifier.height(30.dp).neu(15.dp, pressed = on).clip(shape)
+        Modifier.height(30.dp).flat(15.dp, selected = on).clip(shape)
             .clickable(role = Role.Switch, onClick = onToggle).semantics { stateDescription = if (on) "On" else "Off" }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = PartnerColors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(text, color = formAccent(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }

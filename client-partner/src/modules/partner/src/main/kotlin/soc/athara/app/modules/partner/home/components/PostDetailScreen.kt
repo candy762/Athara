@@ -221,6 +221,9 @@ internal fun PostDetailScreen(showcaseCard: ShowcaseCard, onBack: () -> Unit, mo
                     text = showcaseCard.tagline.ifBlank { stringResource(R.string.partner_showcase_card_no_description) },
                     color = ink.copy(alpha = DetailMutedAlpha),
                 )
+                PostDetails.Summary(showcaseCard.categories.firstOrNull(), showcaseCard.details).forEach { (label, value) ->
+                    Text("$label: $value", color = ink, fontSize = 14.sp)
+                }
                 // Read-only preview: the CTA is edited in the Create/Edit post form.
                 if (showcaseCard.ctaType.isNotBlank()) {
                     val dest = CtaDest.from(showcaseCard.ctaType)

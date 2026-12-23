@@ -136,6 +136,8 @@ internal data class ShowcaseCard(
      * made before the map step and for posts whose location was typed by hand.
      */
     val places: List<PostPlace> = emptyList(),
+    /** Post type and business fields (price, rooms, dates…); see [PostDetails]. */
+    val details: Map<String, String> = emptyMap(),
 ) {
     /** Coordinates of the main place, or null when the post has none. */
     val latitude: Double? get() = places.firstOrNull()?.latitude
@@ -205,6 +207,7 @@ internal object ShowcaseCardStore {
                 remoteId = if (o.has("remoteId") && !o.isNull("remoteId")) o.getString("remoteId") else null,
                 scope = o.optString("scope"),
                 places = placesFromJson(o.optJSONArray("places")),
+                details = o.optJSONObject("details").toStringMap(),
             )
         }
     }.getOrDefault(emptyList())
@@ -226,7 +229,8 @@ internal object ShowcaseCardStore {
                     .put("ctaType", it.ctaType).put("ctaLabel", it.ctaLabel).put("ctaValue", it.ctaValue)
                     .put("ctaIcon", it.ctaIcon).put("ctaStyle", it.ctaStyle).put("ctaColor", it.ctaColor).put("ctaExternal", it.ctaExternal).put("createdAt", it.createdAt)
                     .put("remoteId", it.remoteId ?: JSONObject.NULL).put("scope", it.scope)
-                    .put("places", it.places.toJsonArray()),
+                    .put("places", it.places.toJsonArray())
+                    .put("details", JSONObject(it.details)),
             )
         }
         prefs(context).edit().putString("showcase_cards_$owner", arr.toString()).apply()

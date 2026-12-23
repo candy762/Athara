@@ -1,5 +1,6 @@
 package soc.athara.app.modules.partner.home.components
 
+import kotlinx.serialization.json.putJsonObject
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -210,6 +211,7 @@ internal object ShowcaseSync {
         put("createdAt", card.createdAt)
         put("remoteId", card.remoteId)
         put("scope", card.scope)
+        putJsonObject("details") { card.details.forEach { (k, v) -> put(k, v) } }
         putJsonArray("places") {
             card.places.forEach { pl ->
                 add(buildJsonObject { put("name", pl.name); put("latitude", pl.latitude); put("longitude", pl.longitude) })
@@ -237,6 +239,7 @@ internal object ShowcaseSync {
             createdAt = primitive("createdAt")?.longOrNull ?: 0L,
             remoteId = primitive("remoteId")?.contentOrNull,
             scope = text("scope"),
+            details = (data["details"] as? JsonObject)?.mapValues { (it.value as? JsonPrimitive)?.contentOrNull.orEmpty() }.orEmpty(),
             places = (data["places"] as? JsonArray).orEmpty().mapNotNull { item ->
                 val o = item as? JsonObject ?: return@mapNotNull null
                 val name = (o["name"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null

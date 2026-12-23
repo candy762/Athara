@@ -21,6 +21,7 @@ internal object PostDraftStore {
             .put("ctaType", c.ctaType).put("ctaLabel", c.ctaLabel).put("ctaValue", c.ctaValue)
             .put("ctaIcon", c.ctaIcon).put("ctaExternal", c.ctaExternal)
             .put("places", c.places.toJsonArray())
+            .put("details", JSONObject(c.details))
         prefs(context).edit().putString(key(owner, postId), json.toString()).apply()
     }
 
@@ -29,7 +30,8 @@ internal object PostDraftStore {
         val cats = o.getJSONArray("categories")
         val places = o.getJSONArray("places")
         ShowcaseCard(
-            postId ?: 0L, o.getString("header"), o.getString("tagline"),
+            details = o.optJSONObject("details").toStringMap(),
+            id = postId ?: 0L, header = o.getString("header"), tagline = o.getString("tagline"),
             imagePath = o.optString("imagePath").ifBlank { null },
             categories = List(cats.length()) { cats.getString(it) }, scope = o.getString("scope"),
             ctaType = o.getString("ctaType"), ctaLabel = o.getString("ctaLabel"), ctaValue = o.getString("ctaValue"),
