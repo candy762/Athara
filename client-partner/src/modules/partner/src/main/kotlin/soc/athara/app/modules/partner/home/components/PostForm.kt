@@ -1,5 +1,12 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Museum
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Hiking
+import androidx.compose.material.icons.outlined.Attractions
+import androidx.compose.material.icons.outlined.Park
 import androidx.compose.material.icons.outlined.Tour
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -138,11 +145,14 @@ private val ThumbSize = 96.dp
 
 
 private enum class ShowcaseCardCategory(val key: String, val label: Int, val icon: ImageVector) {
-    Restaurant("restaurant", R.string.partner_showcase_card_cat_restaurant, Icons.Outlined.Restaurant),
-    Cafe("cafe", R.string.partner_showcase_card_cat_cafe, Icons.Outlined.LocalCafe),
-    Bar("bar", R.string.partner_showcase_card_cat_bar, Icons.Outlined.LocalBar),
-    Hotel("hotel", R.string.partner_showcase_card_cat_hotel, Icons.Outlined.Hotel),
-    Tour("tour", R.string.partner_cat_tour, Icons.Outlined.Tour),
+    NATURE("NATURE", R.string.partner_category_nature, Icons.Outlined.Park),
+    ATTRACTIONS("ATTRACTIONS", R.string.partner_category_attractions, Icons.Outlined.Attractions),
+    FOOD_DRINKS("FOOD_DRINKS", R.string.partner_category_food, Icons.Outlined.Restaurant),
+    ACTIVITIES("ACTIVITIES", R.string.partner_category_activities, Icons.Outlined.Hiking),
+    HIDDEN_GEMS("HIDDEN_GEMS", R.string.partner_category_gems, Icons.Outlined.Explore),
+    ACCOMMODATIONS("ACCOMMODATIONS", R.string.partner_category_stay, Icons.Outlined.Hotel),
+    LOCAL_CULTURE("LOCAL_CULTURE", R.string.partner_category_culture, Icons.Outlined.Museum),
+    EVENTS("EVENTS", R.string.partner_category_events, Icons.Outlined.Event),
 }
 
 
@@ -210,11 +220,10 @@ internal fun PostForm(
     val cta = remember { CtaFormState(start).also { if (it.label.isBlank()) it.label = context.getString(it.dest.suggestions.first()) } }
     var imagePath by remember { mutableStateOf(draft?.imagePath ?: originalPath) }
     var type by remember {
-        mutableStateOf(start?.categories?.firstOrNull())
+        mutableStateOf(PostDetails.category(start?.categories?.firstOrNull()))
     }
-    val details = remember { mutableStateMapOf<String, String>().apply { putAll(start?.details.orEmpty()) } }
-    val kind = details[PostDetails.KIND] ?: "update"
-    val allDetails: () -> Map<String, String> = { PostDetails.clean(type, details.toMap() + (PostDetails.KIND to (details[PostDetails.KIND] ?: "update"))) }
+    val details = remember { mutableStateMapOf<String, String>().apply { putAll(PostDetails.upgrade(start?.details.orEmpty())) } }
+    val allDetails: () -> Map<String, String> = { PostDetails.clean(type, details.toMap()) }
     var importing by remember { mutableIntStateOf(0) }
     var confirmDelete by remember { mutableStateOf(false) }
     var previewing by remember { mutableStateOf(false) }
@@ -262,7 +271,7 @@ internal fun PostForm(
     }
     val imageOnly = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
 
-    val valid = type != null && description.isNotBlank() && imagePath != null && importing == 0 &&
+    val valid = type != null && (places.isNotEmpty() || !PostDetails.pinRequired(type, details)) && description.isNotBlank() && imagePath != null && importing == 0 &&
         (!ctaOpen || cta.isValid)
 
     
@@ -380,8 +389,8 @@ internal fun PostForm(
                         .padding(horizontal = 20.dp),
                 ) {
                     Spacer(Modifier.height(8.dp))
-                    FormSection(stringResource(R.string.partner_field_business), stringResource(R.string.partner_showcase_card_required)) {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FormSection(stringResource(R.string.partner_field_category), stringResource(R.string.partner_showcase_card_required)) {
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ShowcaseCardCategory.entries.forEach { c ->
                                 val selected = c.key == type
                                 CategoryChip(
@@ -391,8 +400,6 @@ internal fun PostForm(
                             }
                         }
                     }
-
-                    KindTabs(kind) { details[PostDetails.KIND] = it }
 
                     FormSection(stringResource(R.string.partner_showcase_card_description), stringResource(R.string.partner_showcase_card_required)) {
                         FormTextField(
@@ -410,19 +417,15 @@ internal fun PostForm(
                     }
 
                     if (type != null) {
-                        FormSection(stringResource(R.string.partner_section_details), null) {
-                            PostDetails.Fields(type, details) { key, value -> details[key] = value }
-                        }
-                        FormSection(stringResource(R.string.partner_section_booking), null) {
-                            PostDetails.Booking(type, details) { key, value -> details[key] = value }
-                        }
+                        PostDetails.Blocks(type, details) { key, value -> details[key] = value }
                     }
 
                     Spacer(Modifier.height(16.dp))
-                    LocationPicker(
-                        place = places.firstOrNull(),
+                    LocationSection(
+                        type = type, details = details,
+                        places = places,
                         plainText = initial?.location?.ifBlank { null } ?: defaultLocation,
-                        onSelect = { onPlacesChange(listOfNotNull(it)) },
+                        onPlacesChange = onPlacesChange,
                         onOpenMap = onPickLocation,
                     )
 
@@ -563,26 +566,6 @@ private fun PublishButton(label: String, enabled: Boolean, onClick: () -> Unit, 
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = onAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun KindTabs(selected: String, onSelect: (String) -> Unit) {
-    val accent = formAccent()
-    Row(Modifier.fillMaxWidth()) {
-        PostDetails.KINDS.forEach { (key, label) ->
-            val on = key == selected
-            Column(
-                Modifier.weight(1f).clickable(role = Role.Tab) { onSelect(key) }.padding(top = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    stringResource(label), color = if (on) accent else PartnerColors.textSecondary,
-                    fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                )
-                Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(if (on) 3.dp else 1.dp).background(if (on) accent else PartnerColors.divider))
-            }
-        }
     }
 }
 

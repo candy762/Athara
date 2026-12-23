@@ -1,5 +1,8 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Switch
 import androidx.compose.ui.Alignment
@@ -43,104 +46,122 @@ private enum class Input { Text, Number, Date, Time }
 
 private class Field(val key: String, @StringRes val label: Int, val input: Input = Input.Text)
 
-/** Which fields a post has, from its business type and post type. Booking terms are recorded on the post. */
+private enum class Block(val key: String, @StringRes val label: Int, val fields: List<Field>) {
+    Price("price", R.string.partner_block_price, listOf(Field("price", R.string.partner_field_price, Input.Number))),
+    Options("options", R.string.partner_block_options, listOf(Field("options", R.string.partner_field_options))),
+    Schedule("schedule", R.string.partner_block_schedule, listOf(
+        Field("date", R.string.partner_field_date, Input.Date), Field("time", R.string.partner_field_start, Input.Time),
+        Field("hours", R.string.partner_field_hours),
+    )),
+    Booking("booking", R.string.partner_section_booking, listOf(
+        Field("seats", R.string.partner_field_seats, Input.Number), Field("cancellation", R.string.partner_field_cancellation),
+    )),
+    Promo("promo", R.string.partner_block_promo, listOf(
+        Field("promo", R.string.partner_field_promo), Field("endDate", R.string.partner_field_offer_end, Input.Date),
+    )),
+}
+
+/** A post is a short core plus blocks. The category only decides which blocks start switched on. */
 internal object PostDetails {
-    const val KIND = "kind"
-    const val RESERVE = "reserve"
-    val KINDS = listOf("update" to R.string.partner_kind_update, "offer" to R.string.partner_kind_offer, "event" to R.string.partner_kind_event)
+    private const val BLOCKS = "blocks"
 
-    /** Cafés and bars add reservations only if they want them. */
-    fun canAddReservations(type: String?) = type == "cafe" || type == "bar"
-
-    private val price = Field("price", R.string.partner_field_price, Input.Number)
-    private val cancellation = Field("cancellation", R.string.partner_field_cancellation)
-    private const val BOOKABLE = "bookable"
-    private val tables = listOf(Field("seats", R.string.partner_field_tables, Input.Number), cancellation)
-
-    /** Rows of fields, in the order shown. */
-    private fun rows(type: String?, values: Map<String, String>): List<List<Field>> {
-        val rows = ArrayList<List<Field>>()
-        when (type) {
-            "cafe" -> rows.add(listOf(Field("item", R.string.partner_field_item), price))
-            "restaurant" -> rows.add(listOf(Field("item", R.string.partner_field_dish), price))
-            "bar" -> {
-                rows.add(listOf(Field("item", R.string.partner_field_drink), price))
-                rows.add(listOf(Field("hours", R.string.partner_field_hours)))
-            }
-            "hotel" -> {
-                rows.add(listOf(Field("room", R.string.partner_field_room)))
-                rows.add(listOf(Field("price", R.string.partner_field_price_night, Input.Number), Field("rooms", R.string.partner_field_rooms, Input.Number)))
-                rows.add(listOf(Field("guests", R.string.partner_field_guests, Input.Number), Field("checkin", R.string.partner_field_checkin, Input.Time)))
-            }
-            "tour" -> {
-                rows.add(listOf(Field("date", R.string.partner_field_date, Input.Date), Field("time", R.string.partner_field_start, Input.Time)))
-                rows.add(listOf(Field("price", R.string.partner_field_price_person, Input.Number), Field("seats", R.string.partner_field_seats, Input.Number)))
-                rows.add(listOf(Field("duration", R.string.partner_field_duration), Field("meeting", R.string.partner_field_meeting)))
-            }
-        }
-        when (values[KIND]) {
-            "offer" -> rows.add(listOf(Field("endDate", R.string.partner_field_offer_end, Input.Date)))
-            "event" -> {
-                rows.add(listOf(Field("eventDate", R.string.partner_field_date, Input.Date), Field("eventTime", R.string.partner_field_start, Input.Time)))
-                rows.add(listOf(Field("cover", R.string.partner_field_cover, Input.Number)))
-            }
-        }
-        return rows
+    /** Maps the business types of older posts onto the traveler app's categories. */
+    fun category(saved: String?): String? = when (saved) {
+        "restaurant", "cafe", "bar" -> "FOOD_DRINKS"
+        "hotel" -> "ACCOMMODATIONS"
+        "tour" -> "ACTIVITIES"
+        else -> saved
     }
 
-    private fun takesBookings(type: String?, values: Map<String, String>) =
-        values[if (canAddReservations(type)) RESERVE else BOOKABLE] == "1"
-
-    private fun bookingRows(type: String?, values: Map<String, String>): List<Field> = when {
-        type == null || !takesBookings(type, values) -> emptyList()
-        type == "restaurant" || canAddReservations(type) -> tables
-        else -> listOf(cancellation)
+    /** Carries the values of older posts over to the block fields. */
+    fun upgrade(old: Map<String, String>): Map<String, String> {
+        val v = old.toMutableMap()
+        old["eventDate"]?.let { v["date"] = it }
+        old["eventTime"]?.let { v["time"] = it }
+        (old["room"] ?: old["item"])?.let { v["options"] = it }
+        return v
     }
 
-    /** Only what applies to this type, so switching type leaves nothing stray on the post. */
+    private fun defaults(type: String?) = when (type) {
+        "ATTRACTIONS" -> listOf(Block.Price, Block.Schedule)
+        "FOOD_DRINKS" -> listOf(Block.Price)
+        "ACTIVITIES" -> listOf(Block.Price, Block.Schedule, Block.Booking)
+        "ACCOMMODATIONS" -> listOf(Block.Price, Block.Options, Block.Booking)
+        "EVENTS" -> listOf(Block.Schedule, Block.Price)
+        else -> emptyList()
+    }
+
+    private fun active(type: String?, values: Map<String, String>): List<Block> {
+        val chosen = values[BLOCKS]
+        if (chosen != null) return Block.entries.filter { it.key in chosen.split(',') }
+        val filled = Block.entries.filter { b ->
+            b.fields.any { !values[it.key].isNullOrBlank() } ||
+                (b == Block.Booking && (values["bookable"] == "1" || values["reserve"] == "1"))
+        }
+        return Block.entries.filter { it in defaults(type) || it in filled }
+    }
+
+    /** A pin is required when a traveler has to go there. */
+    fun pinRequired(type: String?, values: Map<String, String>): Boolean = when {
+        type == "EVENTS" && values["online"] == "1" -> false
+        Block.Booking in active(type, values) -> true
+        else -> type != null && type != "LOCAL_CULTURE"
+    }
+
+    /** Only the values of the blocks that are on. */
     fun clean(type: String?, values: Map<String, String>): Map<String, String> {
-        val keys = (rows(type, values).flatten() + bookingRows(type, values)).map { it.key }.toMutableSet()
-        keys.add(KIND)
-        keys.add(if (canAddReservations(type)) RESERVE else BOOKABLE)
-        return values.filter { (k, v) -> k in keys && v.isNotBlank() }
+        val on = active(type, values)
+        val keys = on.flatMap { it.fields }.map { it.key }.toSet()
+        val kept = values.filter { (k, v) -> k in keys && v.isNotBlank() }.toMutableMap()
+        if (type == "EVENTS" && values["online"] == "1") kept["online"] = "1"
+        if ((type == "NATURE" || type == "HIDDEN_GEMS") && values["area"] == "1") kept["area"] = "1"
+        values["locationType"]?.let { kept["locationType"] = it }
+        kept[BLOCKS] = on.joinToString(",") { it.key }
+        if (Block.Booking in on) kept["bookable"] = "1"
+        return kept
     }
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
-    fun Fields(type: String?, values: Map<String, String>, onChange: (String, String) -> Unit) {
+    fun Blocks(type: String?, values: Map<String, String>, onChange: (String, String) -> Unit) {
+        val on = active(type, values)
+        fun set(blocks: List<Block>) = onChange(BLOCKS, blocks.joinToString(",") { it.key })
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // One field per line: a single reading path on a phone.
-            rows(type, values).flatten().forEach { f ->
-                Row(Modifier.fillMaxWidth()) { DetailField(f, values[f.key].orEmpty()) { onChange(f.key, it) } }
-            }
-        }
-    }
-
-    @Composable
-    fun Booking(type: String?, values: Map<String, String>, onChange: (String, String) -> Unit) {
-        val key = if (canAddReservations(type)) RESERVE else BOOKABLE
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                Modifier.fillMaxWidth().toggleable(values[key] == "1", role = Role.Switch) { onChange(key, if (it) "1" else "") },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(stringResource(R.string.partner_booking_accept), color = PartnerColors.textPrimary, fontSize = 15.sp)
+            on.forEach { block ->
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(block.label), color = PartnerColors.textPrimary, fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { set(on - block) }) {
+                        Text(stringResource(R.string.partner_block_remove), color = PartnerColors.textSecondary)
+                    }
+                }
+                if (block == Block.Booking) {
                     Text(stringResource(R.string.partner_booking_approve_hint), color = PartnerColors.textSecondary, fontSize = 13.sp)
                 }
-                Switch(checked = values[key] == "1", onCheckedChange = null)
+                block.fields.forEach { f ->
+                    Row(Modifier.fillMaxWidth()) { DetailField(f, values[f.key].orEmpty()) { onChange(f.key, it) } }
+                }
             }
-            bookingRows(type, values).forEach { f ->
-                Row(Modifier.fillMaxWidth()) { DetailField(f, values[f.key].orEmpty()) { onChange(f.key, it) } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (Block.entries - on.toSet()).forEach { block ->
+                    OutlinedButton(onClick = { set(on + block) }) {
+                        Text("+ " + stringResource(block.label), color = formAccent())
+                    }
+                }
             }
         }
     }
 
     /** Label and value lines for the preview. */
     @Composable
-    fun Summary(type: String?, values: Map<String, String>): List<Pair<String, String>> =
-        (rows(type, values).flatten() + bookingRows(type, values)).mapNotNull { f ->
-            values[f.key]?.takeIf { it.isNotBlank() }?.let { stringResource(f.label) to it }
+    fun Summary(type: String?, values: Map<String, String>): List<Pair<String, String>> {
+        val v = upgrade(values)
+        return active(category(type), v).flatMap { it.fields }.mapNotNull { f ->
+            v[f.key]?.takeIf { it.isNotBlank() }?.let { stringResource(f.label) to it }
         }
+    }
 }
 
 @Composable

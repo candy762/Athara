@@ -49,7 +49,7 @@ internal fun AddPostScreen(
                 fallbackLocation = fallback,
                 initialPlaces = places,
                 publishLabel = R.string.partner_showcase_card_location_done,
-                onPublish = { places = it.take(1); picking = false },
+                onPublish = { places = it; picking = false },
             )
         }
     }
