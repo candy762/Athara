@@ -145,6 +145,7 @@ internal fun PartnerHomeScreen(
     var section by rememberSaveable { mutableStateOf<PartnerSection?>(null) }
     // The Add post form, opened straight from Home's "Create post" buttons.
     var showAddPost by remember { mutableStateOf(false) }
+    var showBookings by rememberSaveable { mutableStateOf(false) }
     var viewingPost by remember { mutableStateOf<ShowcaseCard?>(null) }
     val appContext = androidx.compose.ui.platform.LocalContext.current
     // Re-read whenever a section closes so a post just published shows up on Home.
@@ -294,7 +295,7 @@ internal fun PartnerHomeScreen(
                         } else SkeletonRecentPosts()
                     }
                     item { HomeSectionGap() }
-                    item { if (ready != null) RecentActivity(ready.home.activity, onSeeAll = soon) else SkeletonRecentActivity() }
+                    item { if (ready != null) RecentActivity(ready.home.activity, onSeeAll = { showBookings = true }) else SkeletonRecentActivity() }
                 }
             }
             if (user != null) {
@@ -337,6 +338,8 @@ internal fun PartnerHomeScreen(
             SectionPlaceholderScreen(it, onBack = { section = null })
         }
     }
+
+    if (showBookings) soc.athara.app.modules.partner.home.components.BookingRequestsScreen(onBack = { showBookings = false })
 
     viewingPost?.let { PostDetailScreen(it, onBack = { viewingPost = null }) }
 

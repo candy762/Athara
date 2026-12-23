@@ -143,6 +143,26 @@ pub async fn dashboard(pool: &PgPool, user: &User, range_key: &str) -> Result<Va
     }))
 }
 
+/// The partner answers a pending request; anyone else's or an already answered one is not found.
+pub async fn decide_booking(pool: &PgPool, user: &User, id: &str, decision: &str) -> Result<Value, ApiError> {
+    require_partner(user)?;
+    let status = match decision {
+        "approve" => "CONFIRMED",
+        "decline" => "CANCELLED",
+        _ => return Err(ApiError::new(404, "NOT_FOUND")),
+    };
+    let done = sqlx::query("UPDATE bookings SET status = $1 WHERE id = $2 AND partner_id = $3 AND status = 'PENDING'")
+        .bind(status)
+        .bind(id)
+        .bind(&user.id)
+        .execute(pool)
+        .await?;
+    if done.rows_affected() == 0 {
+        return Err(ApiError::new(404, "NOT_FOUND"));
+    }
+    Ok(json!({"id": id, "status": status}))
+}
+
 pub async fn upcoming_bookings(pool: &PgPool, user: &User, limit: i64) -> Result<Value, ApiError> {
     require_partner(user)?;
     let rows: Vec<(String, String, i64, i32, String)> = sqlx::query_as(

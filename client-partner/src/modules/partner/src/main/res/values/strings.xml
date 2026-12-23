@@ -354,4 +354,15 @@
     <string name="partner_field_choose">Choose</string>
     <string name="partner_reserve_add">+ Add table reservations</string>
     <string name="partner_reserve_remove">Remove table reservations</string>
+    <string name="partner_section_details">Details</string>
+    <string name="partner_section_booking">Booking</string>
+    <string name="partner_booking_accept">Accept booking requests</string>
+    <string name="partner_booking_approve_hint">You approve each request</string>
+    <string name="partner_bookings_title">Booking requests</string>
+    <string name="partner_bookings_empty">No requests waiting</string>
+    <string name="partner_bookings_error">Couldn\'t reach the server</string>
+    <string name="partner_bookings_retry">Try again</string>
+    <string name="partner_bookings_approve">Approve</string>
+    <string name="partner_bookings_decline">Decline</string>
+    <string name="partner_bookings_guests">Guests: %1$d</string>
 </resources>

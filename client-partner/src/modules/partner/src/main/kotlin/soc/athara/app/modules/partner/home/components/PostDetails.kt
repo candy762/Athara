@@ -1,5 +1,9 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.annotation.StringRes
@@ -17,7 +21,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
@@ -40,7 +43,7 @@ private enum class Input { Text, Number, Date, Time }
 
 private class Field(val key: String, @StringRes val label: Int, val input: Input = Input.Text)
 
-/** Which fields a post has, from its business type and post type. Booking terms are recorded, not yet bookable. */
+/** Which fields a post has, from its business type and post type. Booking terms are recorded on the post. */
 internal object PostDetails {
     const val KIND = "kind"
     const val RESERVE = "reserve"
@@ -51,6 +54,7 @@ internal object PostDetails {
 
     private val price = Field("price", R.string.partner_field_price, Input.Number)
     private val cancellation = Field("cancellation", R.string.partner_field_cancellation)
+    private const val BOOKABLE = "bookable"
     private val tables = listOf(Field("seats", R.string.partner_field_tables, Input.Number), cancellation)
 
     /** Rows of fields, in the order shown. */
@@ -67,16 +71,13 @@ internal object PostDetails {
                 rows.add(listOf(Field("room", R.string.partner_field_room)))
                 rows.add(listOf(Field("price", R.string.partner_field_price_night, Input.Number), Field("rooms", R.string.partner_field_rooms, Input.Number)))
                 rows.add(listOf(Field("guests", R.string.partner_field_guests, Input.Number), Field("checkin", R.string.partner_field_checkin, Input.Time)))
-                rows.add(listOf(cancellation))
             }
             "tour" -> {
                 rows.add(listOf(Field("date", R.string.partner_field_date, Input.Date), Field("time", R.string.partner_field_start, Input.Time)))
                 rows.add(listOf(Field("price", R.string.partner_field_price_person, Input.Number), Field("seats", R.string.partner_field_seats, Input.Number)))
                 rows.add(listOf(Field("duration", R.string.partner_field_duration), Field("meeting", R.string.partner_field_meeting)))
-                rows.add(listOf(cancellation))
             }
         }
-        if (type == "restaurant" || (canAddReservations(type) && values[RESERVE] == "1")) rows.add(tables)
         when (values[KIND]) {
             "offer" -> rows.add(listOf(Field("endDate", R.string.partner_field_offer_end, Input.Date)))
             "event" -> {
@@ -87,30 +88,49 @@ internal object PostDetails {
         return rows
     }
 
+    private fun takesBookings(type: String?, values: Map<String, String>) =
+        values[if (canAddReservations(type)) RESERVE else BOOKABLE] == "1"
+
+    private fun bookingRows(type: String?, values: Map<String, String>): List<Field> = when {
+        type == null || !takesBookings(type, values) -> emptyList()
+        type == "restaurant" || canAddReservations(type) -> tables
+        else -> listOf(cancellation)
+    }
+
     /** Only what applies to this type, so switching type leaves nothing stray on the post. */
     fun clean(type: String?, values: Map<String, String>): Map<String, String> {
-        val keys = rows(type, values).flatten().map { it.key }.toMutableSet()
+        val keys = (rows(type, values).flatten() + bookingRows(type, values)).map { it.key }.toMutableSet()
         keys.add(KIND)
-        if (canAddReservations(type)) keys.add(RESERVE)
+        keys.add(if (canAddReservations(type)) RESERVE else BOOKABLE)
         return values.filter { (k, v) -> k in keys && v.isNotBlank() }
     }
 
     @Composable
     fun Fields(type: String?, values: Map<String, String>, onChange: (String, String) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            rows(type, values).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { f -> DetailField(f, values[f.key].orEmpty()) { onChange(f.key, it) } }
-                }
+            // One field per line: a single reading path on a phone.
+            rows(type, values).flatten().forEach { f ->
+                Row(Modifier.fillMaxWidth()) { DetailField(f, values[f.key].orEmpty()) { onChange(f.key, it) } }
             }
-            if (canAddReservations(type)) {
-                val on = values[RESERVE] == "1"
-                TextButton(onClick = { onChange(RESERVE, if (on) "" else "1") }) {
-                    Text(
-                        stringResource(if (on) R.string.partner_reserve_remove else R.string.partner_reserve_add),
-                        color = formAccent(), fontWeight = FontWeight.SemiBold,
-                    )
+        }
+    }
+
+    @Composable
+    fun Booking(type: String?, values: Map<String, String>, onChange: (String, String) -> Unit) {
+        val key = if (canAddReservations(type)) RESERVE else BOOKABLE
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.fillMaxWidth().toggleable(values[key] == "1", role = Role.Switch) { onChange(key, if (it) "1" else "") },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(stringResource(R.string.partner_booking_accept), color = PartnerColors.textPrimary, fontSize = 15.sp)
+                    Text(stringResource(R.string.partner_booking_approve_hint), color = PartnerColors.textSecondary, fontSize = 13.sp)
                 }
+                Switch(checked = values[key] == "1", onCheckedChange = null)
+            }
+            bookingRows(type, values).forEach { f ->
+                Row(Modifier.fillMaxWidth()) { DetailField(f, values[f.key].orEmpty()) { onChange(f.key, it) } }
             }
         }
     }
@@ -118,7 +138,7 @@ internal object PostDetails {
     /** Label and value lines for the preview. */
     @Composable
     fun Summary(type: String?, values: Map<String, String>): List<Pair<String, String>> =
-        rows(type, values).flatten().mapNotNull { f ->
+        (rows(type, values).flatten() + bookingRows(type, values)).mapNotNull { f ->
             values[f.key]?.takeIf { it.isNotBlank() }?.let { stringResource(f.label) to it }
         }
 }

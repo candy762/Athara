@@ -209,7 +209,7 @@ internal fun CtaButton(
     val shape = RoundedCornerShape(26.dp)
     val icon = ctaIcon(iconKey)
     Row(
-        modifier.fillMaxWidth().height(52.dp).clip(shape).background(CtaBlue)
+        modifier.fillMaxWidth().height(52.dp).clip(shape).background(soc.athara.app.shared.designsystem.theme.Teal)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,

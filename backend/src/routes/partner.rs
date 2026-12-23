@@ -31,6 +31,7 @@ pub fn router(max_post_request_bytes: usize) -> Router<AppState> {
     Router::new()
         .route("/v1/partner/dashboard", get(dashboard))
         .route("/v1/partner/bookings/upcoming", get(upcoming))
+        .route("/v1/partner/bookings/:booking_id/:decision", post(decide_booking))
         .route("/v1/partner/activity", get(activity))
         .route("/v1/partner/reviews", get(reviews))
         .route("/v1/partner/demo-data", post(demo_data))
@@ -124,6 +125,14 @@ async fn upcoming(
     let limit = int_param(&q, "limit", 5, 1, 50, &mut issues);
     issues.finish()?;
     Ok(Json(svc::upcoming_bookings(&st.pool, &user, limit).await?))
+}
+
+async fn decide_booking(
+    State(st): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Path((booking_id, decision)): Path<(String, String)>,
+) -> Result<Json<Value>, ApiError> {
+    Ok(Json(svc::decide_booking(&st.pool, &user, &booking_id, &decision).await?))
 }
 
 async fn activity(

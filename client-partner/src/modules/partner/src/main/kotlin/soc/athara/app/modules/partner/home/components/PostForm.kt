@@ -209,9 +209,8 @@ internal fun PostForm(
     var ctaOpen by remember { mutableStateOf(!start?.ctaType.isNullOrBlank()) }
     val cta = remember { CtaFormState(start).also { if (it.label.isBlank()) it.label = context.getString(it.dest.suggestions.first()) } }
     var imagePath by remember { mutableStateOf(draft?.imagePath ?: originalPath) }
-    val typePrefs = remember { context.getSharedPreferences("partner_post_type", Context.MODE_PRIVATE) }
     var type by remember {
-        mutableStateOf(if (start != null) start.categories.firstOrNull() else typePrefs.getString(ownerKey, null))
+        mutableStateOf(start?.categories?.firstOrNull())
     }
     val details = remember { mutableStateMapOf<String, String>().apply { putAll(start?.details.orEmpty()) } }
     val kind = details[PostDetails.KIND] ?: "update"
@@ -263,7 +262,7 @@ internal fun PostForm(
     }
     val imageOnly = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
 
-    val valid = description.isNotBlank() && imagePath != null && importing == 0 &&
+    val valid = type != null && description.isNotBlank() && imagePath != null && importing == 0 &&
         (!ctaOpen || cta.isValid)
 
     
@@ -298,7 +297,6 @@ internal fun PostForm(
             if (originalPath != null && originalPath != featuredPath) deleteShowcaseCardImage(originalPath)
             if (draftPath != featuredPath && draftPath != originalPath) deleteShowcaseCardImage(draftPath)
             PostDraftStore.clear(context, ownerKey, initial?.id)
-            typePrefs.edit().putString(ownerKey, type).apply()
             // Isolated: the post keeps exactly the photos on its own Showcase list, read now (newest first).
             val attached = scopedShowcasePhotos(ShowcaseCardStore.load(context, ownerKey), postScope).map { it.first }
             onSave(
@@ -333,13 +331,13 @@ internal fun PostForm(
                 // Sits right after the close button, which is 48 dp wide.
                 Text(
                     stringResource(titleRes),
-                    color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
+                    color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.align(Alignment.CenterStart).padding(start = 44.dp),
                 )
                 Text(
                     stringResource(R.string.partner_post_preview),
                     color = PartnerColors.textPrimary.copy(alpha = if (valid) 1f else 0.35f),
-                    fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.align(Alignment.CenterEnd)
                         .clickable(enabled = valid, role = Role.Button) { previewing = true }.padding(8.dp),
                 )
@@ -382,6 +380,18 @@ internal fun PostForm(
                         .padding(horizontal = 20.dp),
                 ) {
                     Spacer(Modifier.height(8.dp))
+                    FormSection(stringResource(R.string.partner_field_business), stringResource(R.string.partner_showcase_card_required)) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ShowcaseCardCategory.entries.forEach { c ->
+                                val selected = c.key == type
+                                CategoryChip(
+                                    label = stringResource(c.label), icon = c.icon, selected = selected,
+                                    onClick = { type = c.key },
+                                )
+                            }
+                        }
+                    }
+
                     KindTabs(kind) { details[PostDetails.KIND] = it }
 
                     FormSection(stringResource(R.string.partner_showcase_card_description), stringResource(R.string.partner_showcase_card_required)) {
@@ -399,18 +409,13 @@ internal fun PostForm(
                         )
                     }
 
-                    FormSection(stringResource(R.string.partner_field_business), stringResource(R.string.partner_showcase_card_optional)) {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ShowcaseCardCategory.entries.forEach { c ->
-                                val selected = c.key == type
-                                CategoryChip(
-                                    label = stringResource(c.label), icon = c.icon, selected = selected,
-                                    onClick = { type = if (selected) null else c.key },
-                                )
-                            }
+                    if (type != null) {
+                        FormSection(stringResource(R.string.partner_section_details), null) {
+                            PostDetails.Fields(type, details) { key, value -> details[key] = value }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        PostDetails.Fields(type, details) { key, value -> details[key] = value }
+                        FormSection(stringResource(R.string.partner_section_booking), null) {
+                            PostDetails.Booking(type, details) { key, value -> details[key] = value }
+                        }
                     }
 
                     Spacer(Modifier.height(16.dp))
@@ -514,7 +519,7 @@ private fun FormSection(title: String?, tag: String?, content: @Composable () ->
     Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
         if (title != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = PartnerColors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(title, color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (tag != null) Text(tag, color = PartnerColors.textSecondary, fontSize = 14.sp)
             }
             Spacer(Modifier.height(10.dp))
@@ -658,7 +663,7 @@ private fun FeaturedFullView(path: String?, onDismiss: () -> Unit) {
 private fun ShowcaseThumb(path: String, onRemove: (() -> Unit)?, onClick: (() -> Unit)? = null) {
     val bitmap = rememberFileBitmap(path, maxSide = 320)
     Box(
-        Modifier.size(ThumbSize).clip(RoundedCornerShape(18.dp)).background(PartnerColors.surfaceMuted)
+        Modifier.size(ThumbSize).clip(RoundedCornerShape(12.dp)).background(PartnerColors.surfaceMuted)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
     ) {
         if (bitmap != null) Image(bitmap, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -678,7 +683,7 @@ private fun ShowcaseThumb(path: String, onRemove: (() -> Unit)?, onClick: (() ->
 @Composable
 private fun AddMoreTile(@StringRes label: Int, onClick: () -> Unit) {
     Column(
-        Modifier.size(ThumbSize).clip(RoundedCornerShape(18.dp)).background(PartnerColors.surfaceMuted)
+        Modifier.size(ThumbSize).clip(RoundedCornerShape(12.dp)).background(PartnerColors.surfaceMuted)
             .clickable(role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
@@ -721,7 +726,7 @@ internal fun FormTextField(
     footer: String? = null,
     neu: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(12.dp)
     val border = if (isError) MaterialTheme.colorScheme.error else PartnerColors.divider
     Column(
         (if (neu) Modifier.fillMaxWidth().flat(18.dp)

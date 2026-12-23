@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.sp
 
 /** The post form's one accent colour. */
 @Composable
-internal fun formAccent(): Color = if (PartnerColors.isDark) Color(0xFF6CB8EA) else Color(0xFF0A66A3)
+internal fun formAccent(): Color = PartnerColors.accent
 
 /** Flat box: the page's own surface and a hairline; [selected] draws it in the accent. */
 internal fun Modifier.flat(radius: Dp, selected: Boolean = false): Modifier = composed {
