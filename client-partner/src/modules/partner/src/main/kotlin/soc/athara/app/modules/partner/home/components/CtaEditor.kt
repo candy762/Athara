@@ -237,7 +237,7 @@ private fun CtaTextOptions(options: List<CtaOption>) {
     WrapRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         options.forEach { o ->
             Box(
-                Modifier.flat(8.dp, pressed = o.selected).clip(shape)
+                Modifier.flat(8.dp, selected = o.selected).clip(shape)
                     .clickable(role = Role.Button, onClick = o.onClick).padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 Text(o.text, color = formAccent(), fontSize = 14.sp, fontWeight = if (o.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
