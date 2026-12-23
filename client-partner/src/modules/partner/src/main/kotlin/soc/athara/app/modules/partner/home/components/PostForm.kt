@@ -1,5 +1,8 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.ui.platform.LocalConfiguration
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -169,7 +172,6 @@ internal data class ShowcaseCardDraft(
 @Composable
 internal fun PostForm(
     @StringRes titleRes: Int,
-    @StringRes actionRes: Int,
     initial: ShowcaseCard?,
     /** Whose posts "Choose from my posts" lists. */
     ownerKey: String,
@@ -178,33 +180,34 @@ internal fun PostForm(
     onSave: (ShowcaseCardDraft) -> Unit,
     onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    /**
-     * True (Edit post): the form has its own Location row. False (Add post): the location is chosen on a second step, so the
-     * row is left out and the draft comes back with a blank location and no places.
-     */
-    askLocation: Boolean = true,
-    /** Small line under the title, e.g. "Step 1 of 2". */
-    stepLabel: String? = null,
+    /** Places picked on the map; the parent owns them because it also shows the map step. */
+    places: List<PostPlace>,
+    onPickLocation: () -> Unit,
+    onPlacesChange: (List<PostPlace>) -> Unit,
+    /** A saved draft to carry on from, or null. */
+    draft: ShowcaseCard? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val originalPath = initial?.imagePath
+    val start = draft ?: initial
+    // The featured photo a saved draft points at must survive closing the form.
+    val draftPath = draft?.imagePath
     // Random key tying this post to its own Showcase list. A saved post keeps the key stored for it (read from the store,
     // because the post object handed in can be older than the store after a cancelled edit).
     val storedScope = remember { initial?.let { p -> ShowcaseCardStore.load(context, ownerKey).firstOrNull { it.id == p.id }?.scope }.orEmpty() }
-    val postScope = remember { storedScope.ifBlank { UUID.randomUUID().toString() } }
+    val postScope = remember { draft?.scope?.ifBlank { null } ?: storedScope.ifBlank { UUID.randomUUID().toString() } }
 
-    var header by remember { mutableStateOf(initial?.header ?: "") }
-    var description by remember { mutableStateOf(initial?.tagline ?: "") }
+    var header by remember { mutableStateOf(start?.header ?: "") }
+    var description by remember { mutableStateOf(start?.tagline ?: "") }
     // A collapsed section is "not added": its content is kept while editing but not saved to the post.
-    var ctaOpen by remember { mutableStateOf(!initial?.ctaType.isNullOrBlank()) }
-    val cta = remember { CtaFormState(initial).also { if (it.label.isBlank()) it.label = context.getString(it.dest.suggestions.first()) } }
-    var location by remember { mutableStateOf(initial?.location?.takeIf { it.isNotBlank() } ?: defaultLocation) }
-    var imagePath by remember { mutableStateOf(originalPath) }
-    val categories = remember { mutableStateListOf<String>().apply { addAll(initial?.categories.orEmpty()) } }
+    var ctaOpen by remember { mutableStateOf(!start?.ctaType.isNullOrBlank()) }
+    val cta = remember { CtaFormState(start).also { if (it.label.isBlank()) it.label = context.getString(it.dest.suggestions.first()) } }
+    var imagePath by remember { mutableStateOf(draft?.imagePath ?: originalPath) }
+    val categories = remember { mutableStateListOf<String>().apply { addAll(start?.categories.orEmpty()) } }
     var importing by remember { mutableIntStateOf(0) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var editLocation by remember { mutableStateOf(false) }
+    var previewing by remember { mutableStateOf(false) }
     var viewFeatured by remember { mutableStateOf(false) }
     var showShowcasePicker by remember { mutableStateOf(false) }
     // Which showcase card the list opens on (null = just the list). Bumped when the list closes so the row reloads.
@@ -240,7 +243,7 @@ internal fun PostForm(
             scope.launch {
                 val path = withContext(Dispatchers.IO) { importShowcaseCardImage(context, uri) }
                 if (path != null) {
-                    if (imagePath != originalPath) deleteShowcaseCardImage(imagePath)
+                    if (imagePath != originalPath && imagePath != draftPath) deleteShowcaseCardImage(imagePath)
                     imagePath = path
                 }
                 importing--
@@ -254,9 +257,27 @@ internal fun PostForm(
 
     
     val cancel: () -> Unit = {
-        if (imagePath != originalPath) deleteShowcaseCardImage(imagePath)
-        // A post that was never saved leaves no entries behind on its Showcase list.
-        if (initial == null) discardShowcaseScope(context, ownerKey, postScope)
+        if (imagePath != originalPath && imagePath != draftPath) deleteShowcaseCardImage(imagePath)
+        // A post that was never saved or drafted leaves no entries behind on its Showcase list.
+        if (initial == null && draft == null) discardShowcaseScope(context, ownerKey, postScope)
+        onDismiss()
+    }
+    // The form as a card, for Draft and Preview.
+    val asCard: () -> ShowcaseCard = {
+        ShowcaseCard(
+            initial?.id ?: 0L, header.trim(), description.trim(), imagePath = imagePath, likes = initial?.likes ?: 0,
+            location = places.firstOrNull()?.name ?: initial?.location?.ifBlank { null } ?: defaultLocation.trim(),
+            showcasePaths = scopedShowcasePhotos(ShowcaseCardStore.load(context, ownerKey), postScope).map { it.first },
+            categories = categories.toList(),
+            ctaType = if (ctaOpen) cta.dest.key else "", ctaLabel = cta.label.trim(), ctaValue = cta.value.trim(),
+            ctaIcon = cta.icon, ctaStyle = "filled", ctaColor = DefaultCtaColor, ctaExternal = cta.external,
+            scope = postScope, places = places,
+        )
+    }
+    val saveDraft: () -> Unit = {
+        if (draftPath != imagePath && draftPath != originalPath) deleteShowcaseCardImage(draftPath)
+        PostDraftStore.save(context, ownerKey, initial?.id, asCard())
+        Toast.makeText(context, R.string.partner_post_draft_saved, Toast.LENGTH_SHORT).show()
         onDismiss()
     }
     val publish: () -> Unit = {
@@ -264,19 +285,19 @@ internal fun PostForm(
         if (valid && featuredPath != null) {
             
             if (originalPath != null && originalPath != featuredPath) deleteShowcaseCardImage(originalPath)
+            if (draftPath != featuredPath && draftPath != originalPath) deleteShowcaseCardImage(draftPath)
+            PostDraftStore.clear(context, ownerKey, initial?.id)
             // Isolated: the post keeps exactly the photos on its own Showcase list, read now (newest first).
             val attached = scopedShowcasePhotos(ShowcaseCardStore.load(context, ownerKey), postScope).map { it.first }
             onSave(
                 ShowcaseCardDraft(
                     header = header.trim(), tagline = description.trim(), imagePath = featuredPath,
-                    location = if (askLocation) location.trim() else "", showcasePaths = attached, categories = categories.toList(),
+                    location = "", showcasePaths = attached, categories = categories.toList(),
                     ctaType = if (ctaOpen) cta.dest.key else "", ctaLabel = cta.label.trim(),
                     ctaValue = if (cta.dest.input == CtaInput.None) "" else cta.value.trim(),
                     ctaIcon = cta.icon, ctaStyle = "filled", ctaColor = DefaultCtaColor,
                     ctaExternal = cta.dest == CtaDest.Web && cta.external,
                     scope = postScope,
-                    // A hand-typed change to the location of a post with map places drops them: they no longer describe it.
-                    places = if (askLocation && initial != null && location.trim() == initial.location.trim()) initial.places else emptyList(),
                 ),
             )
         }
@@ -302,22 +323,26 @@ internal fun PostForm(
                         stringResource(titleRes),
                         color = PartnerColors.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     )
-                    if (stepLabel != null) Text(stepLabel, color = PartnerColors.textSecondary, fontSize = 12.sp)
                 }
-                PublishButton(
-                    label = stringResource(actionRes),
-                    enabled = valid, onClick = publish, modifier = Modifier.align(Alignment.CenterEnd),
+                Text(
+                    stringResource(R.string.partner_post_preview),
+                    color = PartnerColors.textPrimary.copy(alpha = if (valid) 1f else 0.35f),
+                    fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                        .clickable(enabled = valid, role = Role.Button) { previewing = true }.padding(8.dp),
                 )
             }
 
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-                Spacer(Modifier.height(8.dp))
-                if (askLocation) LocationRow(location, onClick = { editLocation = true })
-
-                FormSection(stringResource(R.string.partner_showcase_card_featured_photo), stringResource(R.string.partner_showcase_card_required)) {
+            // Full-width photo under the header, with a fixed panel over its lower edge. The panel's content scrolls.
+            val photoHeight = (LocalConfiguration.current.screenHeightDp * 0.34f).dp
+            // The photo steps aside while the keyboard is open, so the field being typed in has room.
+            val typing = WindowInsets.isImeVisible
+            val overlap = 24.dp
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (!typing) {
                     val featured = rememberFileBitmap(imagePath, maxSide = 1400)
                     Box(
-                        Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp)).background(PartnerColors.surfaceMuted),
+                        Modifier.fillMaxWidth().height(photoHeight).background(PartnerColors.surfaceMuted),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (featured != null) {
@@ -336,72 +361,94 @@ internal fun PostForm(
                     }
                 }
 
-                FormSection(stringResource(R.string.partner_showcase_card_showcase), stringResource(R.string.partner_showcase_card_optional)) {
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        // Only this post's own Showcase list; tap a photo to open its card, "Add more" opens the whole list.
-                        rowItems.forEach { (path, cardId) ->
-                            ShowcaseThumb(path, onRemove = null, onClick = { pickerCardId = cardId; showShowcasePicker = true })
-                        }
-                        AddMoreTile(R.string.partner_showcase_card_add_more, onClick = { pickerCardId = null; showShowcasePicker = true })
-                    }
-                }
-
-                FormSection(stringResource(R.string.partner_showcase_card_field_name), stringResource(R.string.partner_showcase_card_optional)) {
-                    FormTextField(
-                        header, { header = it.take(HeaderLimit) }, stringResource(R.string.partner_showcase_card_title_hint),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                        footer = "${header.length} / $HeaderLimit",
-                    )
-                }
-
-
-                FormSection(stringResource(R.string.partner_showcase_card_description), stringResource(R.string.partner_showcase_card_required)) {
-                    FormTextField(
-                        description, { description = it.take(DescriptionLimit) },
-                        stringResource(R.string.partner_showcase_card_description_hint),
-                        singleLine = false, minHeight = 120.dp, footer = "${description.length} / $DescriptionLimit",
-                    )
-                }
-
-                FormSection(stringResource(R.string.partner_showcase_card_categories), stringResource(R.string.partner_showcase_card_optional)) {
-                    
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ShowcaseCardCategory.entries.forEach { c ->
-                            val selected = c.key in categories
-                            CategoryChip(
-                                label = stringResource(c.label), icon = c.icon, selected = selected,
-                                onClick = { if (selected) categories.remove(c.key) else categories.add(c.key) },
-                            )
-                        }
-                    }
-                }
-
-                CollapsibleSection(
-                    title = stringResource(R.string.partner_showcase_card_cta_title),
-                    subtitle = stringResource(R.string.partner_showcase_card_cta_desc),
-                    icon = {
-                        Image(
-                            painterResource(R.drawable.partner_ic_cta_megaphone), null,
-                            colorFilter = ColorFilter.tint(PartnerColors.accent), modifier = Modifier.size(28.dp),
-                        )
-                    },
-                    open = ctaOpen, onToggle = { ctaOpen = !ctaOpen },
+                Column(
+                    Modifier.fillMaxSize()
+                        .padding(top = if (typing) 0.dp else photoHeight - overlap)
+                        .clip(RoundedCornerShape(topStart = overlap, topEnd = overlap))
+                        .background(Neu.background)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
                 ) {
-                    CtaEditor(cta)
-                }
-
-                if (onDelete != null) {
-                    DeleteButton(
-                        label = stringResource(if (confirmDelete) R.string.partner_showcase_card_delete_confirm else R.string.partner_showcase_card_delete),
-                        onClick = { if (confirmDelete) onDelete() else confirmDelete = true },
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp),
+                    Spacer(Modifier.height(8.dp))
+                    LocationPicker(
+                        place = places.firstOrNull(),
+                        plainText = initial?.location?.ifBlank { null } ?: defaultLocation,
+                        onSelect = { onPlacesChange(listOfNotNull(it)) },
+                        onOpenMap = onPickLocation,
                     )
+
+                    FormSection(stringResource(R.string.partner_showcase_card_showcase), stringResource(R.string.partner_showcase_card_optional)) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            // Only this post's own Showcase list; tap a photo to open its card, "Add more" opens the whole list.
+                            rowItems.forEach { (path, cardId) ->
+                                ShowcaseThumb(path, onRemove = null, onClick = { pickerCardId = cardId; showShowcasePicker = true })
+                            }
+                            AddMoreTile(R.string.partner_showcase_card_add_more, onClick = { pickerCardId = null; showShowcasePicker = true })
+                        }
+                    }
+
+                    FormSection(stringResource(R.string.partner_showcase_card_field_name), stringResource(R.string.partner_showcase_card_optional)) {
+                        FormTextField(
+                            header, { header = it.take(HeaderLimit) }, stringResource(R.string.partner_showcase_card_title_hint),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                            footer = "${header.length} / $HeaderLimit",
+                        )
+                    }
+
+
+                    FormSection(stringResource(R.string.partner_showcase_card_description), stringResource(R.string.partner_showcase_card_required)) {
+                        FormTextField(
+                            description, { description = it.take(DescriptionLimit) },
+                            stringResource(R.string.partner_showcase_card_description_hint),
+                            singleLine = false, minHeight = 120.dp, footer = "${description.length} / $DescriptionLimit",
+                        )
+                    }
+
+                    FormSection(stringResource(R.string.partner_showcase_card_categories), stringResource(R.string.partner_showcase_card_optional)) {
+                    
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ShowcaseCardCategory.entries.forEach { c ->
+                                val selected = c.key in categories
+                                CategoryChip(
+                                    label = stringResource(c.label), icon = c.icon, selected = selected,
+                                    onClick = { if (selected) categories.remove(c.key) else categories.add(c.key) },
+                                )
+                            }
+                        }
+                    }
+
+                    CollapsibleSection(
+                        title = stringResource(R.string.partner_showcase_card_cta_title),
+                        subtitle = stringResource(R.string.partner_showcase_card_cta_desc),
+                        icon = {
+                            Image(
+                                painterResource(R.drawable.partner_ic_cta_megaphone), null,
+                                colorFilter = ColorFilter.tint(PartnerColors.accent), modifier = Modifier.size(28.dp),
+                            )
+                        },
+                        open = ctaOpen, onToggle = { ctaOpen = !ctaOpen },
+                    ) {
+                        CtaEditor(cta)
+                    }
+
+                    if (onDelete != null) {
+                        DeleteButton(
+                            label = stringResource(if (confirmDelete) R.string.partner_showcase_card_delete_confirm else R.string.partner_showcase_card_delete),
+                            onClick = { if (confirmDelete) onDelete() else confirmDelete = true },
+                            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(32.dp))
                 }
-                Spacer(Modifier.height(32.dp))
             }
+
+            DraftSaveSwitch(
+                draftEnabled = importing == 0, saveEnabled = valid, onDraft = saveDraft, onSave = publish,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 20.dp, vertical = 10.dp),
+            )
         }
     }
 
@@ -416,26 +463,14 @@ internal fun PostForm(
         FeaturedFullView(imagePath, onDismiss = { viewFeatured = false })
     }
 
-    if (editLocation) {
-        var draft by remember { mutableStateOf(location) }
-        AlertDialog(
-            onDismissRequest = { editLocation = false },
-            title = { Text(stringResource(R.string.partner_showcase_card_location)) },
-            text = {
-                OutlinedTextField(
-                    draft, { draft = it.take(LocationLimit) }, singleLine = true, shape = RoundedCornerShape(14.dp),
-                    placeholder = { Text(stringResource(R.string.partner_showcase_card_location_hint)) },
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { location = draft.trim(); editLocation = false }) {
-                    Text(stringResource(R.string.partner_showcase_card_location_done))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editLocation = false }) { Text(stringResource(R.string.partner_action_cancel)) }
-            },
-        )
+    if (previewing) {
+        Column(Modifier.fillMaxSize().background(base)) {
+            PostDetailScreen(remember { asCard() }, onBack = { previewing = false }, modifier = Modifier.weight(1f))
+            PublishButton(
+                label = stringResource(R.string.partner_add_post_publish), enabled = valid, onClick = publish,
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
+            )
+        }
     }
 }
 
@@ -445,16 +480,10 @@ private fun CollapsibleSection(
     title: String, subtitle: String, icon: @Composable () -> Unit,
     open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
     val rotation by animateFloatAsState(if (open) 180f else 0f, label = "sectionChevron")
-    val sectionFill = if (PartnerColors.isDark) Color(0xFF1E1E1E) else Color(0xFFF5F5F5)
-    val sectionOutline = if (PartnerColors.isDark) Color(0xFF333333) else Color(0xFFD3D9DA)
-    Column(
-        Modifier.fillMaxWidth().padding(top = 24.dp).clip(shape).background(sectionFill)
-            .border(1.dp, sectionOutline, shape).animateContentSize(),
-    ) {
+    Column(Modifier.fillMaxWidth().padding(top = 24.dp).neu(20.dp, pressed = open).animateContentSize()) {
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).padding(16.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onToggle).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon()
@@ -521,26 +550,32 @@ private fun PublishButton(label: String, enabled: Boolean, onClick: () -> Unit, 
     }
 }
 
+/** One pill holding both actions, styled like a switch: "Save" is the solid black side. */
 @Composable
-private fun LocationRow(location: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(PartnerColors.surfaceMuted)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.LocationOn, null, tint = PartnerColors.textPrimary, modifier = Modifier.size(26.dp))
-        Column(Modifier.padding(start = 14.dp).weight(1f)) {
-            Text(stringResource(R.string.partner_showcase_card_location), color = PartnerColors.textSecondary, fontSize = 13.sp)
+private fun DraftSaveSwitch(
+    draftEnabled: Boolean, saveEnabled: Boolean, onDraft: () -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier,
+) {
+    val pill = RoundedCornerShape(50)
+    Row(modifier.fillMaxWidth().clip(pill).border(1.dp, PartnerColors.divider, pill).padding(4.dp)) {
+        Box(
+            Modifier.weight(1f).clip(pill).clickable(enabled = draftEnabled, role = Role.Button, onClick = onDraft)
+                .padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
-                location.ifBlank { stringResource(R.string.partner_showcase_card_location_hint) },
-                color = if (location.isBlank()) PartnerColors.textSecondary else PartnerColors.textPrimary,
-                fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                stringResource(R.string.partner_post_draft), color = PartnerColors.textPrimary,
+                fontSize = 16.sp, fontWeight = FontWeight.Bold,
             )
         }
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = PartnerColors.textPrimary)
+        Box(
+            Modifier.weight(1f).clip(pill).background(Color.Black.copy(alpha = if (saveEnabled) 1f else 0.35f))
+                .clickable(enabled = saveEnabled, role = Role.Button, onClick = onSave).padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.partner_post_save), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
-
 
 @Composable
 private fun EditPhotoPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -655,14 +690,19 @@ internal fun FormTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     isError: Boolean = false,
     footer: String? = null,
+    neu: Boolean = false,
 ) {
     val shape = RoundedCornerShape(18.dp)
     val border = if (isError) MaterialTheme.colorScheme.error else PartnerColors.divider
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(PartnerColors.cardSurface).border(1.dp, border, shape).padding(16.dp),
+        (if (neu) Modifier.fillMaxWidth().neu(18.dp, pressed = true)
+        else Modifier.fillMaxWidth().clip(shape).background(PartnerColors.cardSurface).border(1.dp, border, shape)).padding(16.dp),
     ) {
         Box(Modifier.fillMaxWidth().heightIn(min = minHeight)) {
-            if (value.isEmpty()) Text(placeholder, color = PartnerColors.textSecondary, fontSize = 16.sp)
+            if (value.isEmpty()) Text(
+                placeholder, fontSize = 16.sp,
+                color = if (neu && isError) MaterialTheme.colorScheme.error else PartnerColors.textSecondary,
+            )
             BasicTextField(
                 value = value, onValueChange = onChange, singleLine = singleLine, keyboardOptions = keyboardOptions,
                 textStyle = TextStyle(color = PartnerColors.textPrimary, fontSize = 16.sp, lineHeight = 22.sp),

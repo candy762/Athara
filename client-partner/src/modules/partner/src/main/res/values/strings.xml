@@ -234,7 +234,7 @@
     <string name="partner_map_post_title">Where is this post?</string>
     <string name="partner_map_post_back">Back</string>
     <string name="partner_map_post_pinned">Pinned location</string>
-    <string name="partner_map_post_hint">Every pin on the map is a place of this post. The first one you add is the main location.</string>
+    <string name="partner_map_post_hint">Drop a pin on the exact spot. A new pin replaces the old one.</string>
     <string name="partner_map_post_fallback">No place added: the post uses your profile location (%1$s).</string>
     <string name="partner_showcase_card_close">Close</string>
     <string name="partner_showcase_card_required">Required</string>
@@ -312,4 +312,18 @@
     <string name="partner_cta_done">Done</string>
     <string name="partner_cta_apply">Apply</string>
     <string name="partner_cta_no_location">This post has no location yet.</string>
+    <string name="partner_post_preview">Preview</string>
+    <string name="partner_post_draft">Draft</string>
+    <string name="partner_post_save">Save</string>
+    <string name="partner_post_draft_saved">Draft saved</string>
+    <string name="partner_location_title">Location</string>
+    <string name="partner_location_helper">Tag the real-world destination of this post.</string>
+    <string name="partner_location_search">Search city, country, or attraction…</string>
+    <string name="partner_location_current">Use current location</string>
+    <string name="partner_location_change">Change</string>
+    <string name="partner_location_remove">Remove</string>
+    <string name="partner_location_open_map">Tap to adjust on the full map</string>
+    <string name="partner_location_none">No matching places</string>
+    <string name="partner_location_failed">Search failed. Check your connection.</string>
+    <string name="partner_location_no_fix">Couldn’t get your location. Check that location is on.</string>
 </resources>

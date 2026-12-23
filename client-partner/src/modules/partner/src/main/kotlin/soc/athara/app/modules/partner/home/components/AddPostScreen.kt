@@ -1,5 +1,6 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -13,9 +14,8 @@ import soc.athara.app.modules.partner.R
 import soc.athara.app.modules.partner.map.PostLocationStep
 
 /**
- * New post in two steps, opened from the + button on [PostScreen] and from the Home "Create post" buttons.
- * Step 1 is the post content ([PostForm] without its Location row); step 2 ([PostLocationStep]) picks the places on a map and
- * publishes. Going back from step 2 returns to step 1 with everything still filled in. [EditPostScreen] keeps the single form.
+ * New post, opened from the + button on [PostScreen] and from the Home "Create post" buttons. [PostForm] publishes;
+ * [PostLocationStep] is its place picker.
  */
 @Composable
 internal fun AddPostScreen(
@@ -26,30 +26,30 @@ internal fun AddPostScreen(
     onSave: (ShowcaseCardDraft) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Set when step 1's Next is tapped; its presence is what shows step 2. Step 1 stays composed underneath, so going back
-    // finds the photos and text exactly as they were.
-    var content by remember { mutableStateOf<ShowcaseCardDraft?>(null) }
+    val context = LocalContext.current
+    val draft = remember { PostDraftStore.load(context, ownerKey, null) }
+    var places by remember { mutableStateOf(draft?.places.orEmpty().take(1)) }
+    var picking by remember { mutableStateOf(false) }
+    // A post with no map places keeps its location as plain text.
+    val fallback = defaultLocation.trim()
 
     Box(modifier.fillMaxSize()) {
         PostForm(
             titleRes = R.string.partner_add_post_title,
-            actionRes = R.string.partner_add_post_next,
             initial = null, ownerKey = ownerKey, defaultLocation = defaultLocation,
-            onDismiss = onDismiss, onSave = { content = it }, onDelete = null,
-            askLocation = false, stepLabel = stringResource(R.string.partner_add_post_step1),
+            onDismiss = onDismiss,
+            onSave = { d -> onSave(d.copy(location = places.firstOrNull()?.name ?: fallback, places = places)) },
+            onDelete = null,
+            places = places, onPickLocation = { picking = true }, onPlacesChange = { places = it }, draft = draft,
         )
 
-        content?.let { draft ->
+        if (picking) {
             PostLocationStep(
-                onBack = { content = null },
-                fallbackLocation = defaultLocation,
-                onPublish = { places ->
-                    onSave(
-                        // No place added: the post keeps the profile location as plain text, as it did before the map step.
-                        if (places.isEmpty()) draft.copy(location = defaultLocation.trim(), places = emptyList())
-                        else draft.copy(location = places.first().name, places = places),
-                    )
-                },
+                onBack = { picking = false },
+                fallbackLocation = fallback,
+                initialPlaces = places,
+                publishLabel = R.string.partner_showcase_card_location_done,
+                onPublish = { places = it.take(1); picking = false },
             )
         }
     }

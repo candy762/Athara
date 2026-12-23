@@ -88,7 +88,7 @@ import kotlin.math.roundToInt
 data class Pin(val id: Long, val title: String, val lat: Double, val lon: Double)
 data class SearchHit(val name: String, val lat: Double, val lon: Double, val distanceM: Double? = null)
 
-private const val LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty"
+internal const val LIBERTY_STYLE = "https://tiles.openfreemap.org/styles/liberty"
 
 private const val PINS_SOURCE = "pins-source"
 private const val PINS_LAYER = "pins-layer" // 3D extruded pins
@@ -102,9 +102,17 @@ private const val ZOOM_MEDIUM = 15.5 // auto-locate: the place plus its surround
  * Photon geocoding (OpenStreetMap data, built for search-as-you-type). Public server: fair use, no key needed.
  * [near] biases results toward that point (the map centre) without excluding results elsewhere.
  */
-private suspend fun geocode(query: String, near: LatLng? = null): List<SearchHit> = withContext(Dispatchers.IO) {
+internal suspend fun geocode(query: String, near: LatLng? = null): List<SearchHit> {
     val bias = if (near == null) "" else "&lat=${near.latitude}&lon=${near.longitude}"
-    val url = URL("https://photon.komoot.io/api/?limit=6&lang=en$bias&q=" + URLEncoder.encode(query, "UTF-8"))
+    return photon("https://photon.komoot.io/api/?limit=6&lang=en$bias&q=" + URLEncoder.encode(query, "UTF-8"), near)
+}
+
+/** The place at a point, or null when Photon knows nothing there. */
+internal suspend fun reverseGeocode(at: LatLng): SearchHit? =
+    photon("https://photon.komoot.io/reverse?limit=1&lang=en&lat=${at.latitude}&lon=${at.longitude}", at).firstOrNull()
+
+private suspend fun photon(address: String, near: LatLng?): List<SearchHit> = withContext(Dispatchers.IO) {
+    val url = URL(address)
     val c = url.openConnection() as HttpURLConnection
     c.setRequestProperty("User-Agent", "soc.athara.app.partner-map/1.0")
     c.connectTimeout = 8000; c.readTimeout = 8000
@@ -367,6 +375,8 @@ internal fun MapScreen(post: PostMode? = null) {
     val postNames = remember { // pin id -> full place name (from search, or the post's existing place)
         mutableStateMapOf<Long, String>().apply { post?.initialPlaces?.forEachIndexed { i, p -> put(i + 1L, p.name) } }
     }
+    // A post has one destination: in the post step a new pin replaces the old one.
+    LaunchedEffect(pins.size) { if (post != null) while (pins.size > 1) pins.removeAt(0) }
     var selected by remember { mutableStateOf<Pin?>(null) }          // a dropped pin whose sheet is open
     val fp = remember { FootprintEditor(FpStore.load(context)) }     // building-polygon ("pin footprint") tool
     var dropPin by remember { mutableStateOf<Pin?>(null) }           // pin just dropped by the pin button: its "Dropped pin" sheet is open

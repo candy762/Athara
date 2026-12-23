@@ -64,14 +64,11 @@ internal fun PostBar(mode: PostMode, placeCount: Int, onPublish: () -> Unit, mod
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.partner_map_post_back))
             }
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.partner_add_post_step2), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.partner_map_post_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
             Button(onClick = onPublish) {
                 Text(
-                    if (placeCount == 0) stringResource(mode.publishLabel)
-                    else "${stringResource(mode.publishLabel)} ($placeCount)",
+                    stringResource(mode.publishLabel),
                 )
             }
         }

@@ -103,7 +103,7 @@ internal fun CtaEditor(s: CtaFormState) {
                 FormTextField(
                     s.value, { s.value = it.take(200); s.touched = true }, stringResource(hint),
                     keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-                    isError = s.touched && s.error != null,
+                    isError = s.touched && s.error != null, neu = true,
                 )
                 if (s.touched && s.error != null) {
                     Text(stringResource(s.error!!), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
@@ -116,10 +116,9 @@ internal fun CtaEditor(s: CtaFormState) {
         }
 
         // Tells the partner exactly what travelers get.
-        val outlineShape = RoundedCornerShape(10.dp)
         val outcomeRes = if (s.dest == CtaDest.Web && !s.external) R.string.partner_cta_out_app else s.dest.outcome
         Row(
-            Modifier.fillMaxWidth().clip(outlineShape).border(1.dp, ctaOutline(), outlineShape).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().neu(10.dp, pressed = true).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Outlined.SubdirectoryArrowRight, null, tint = PartnerColors.accent, modifier = Modifier.padding(end = 8.dp).size(18.dp))
@@ -131,7 +130,7 @@ internal fun CtaEditor(s: CtaFormState) {
         CtaStep(2, R.string.partner_cta_step_say)
         FormTextField(
             s.label, { s.label = it.take(CtaLabelMax); s.labelEdited = true }, stringResource(R.string.partner_showcase_card_cta_label_hint),
-            footer = "${s.label.length} / $CtaLabelMax", isError = s.label.isBlank() && s.labelEdited,
+            footer = "${s.label.length} / $CtaLabelMax", isError = s.label.isBlank() && s.labelEdited, neu = true,
         )
         CtaTextOptions(
             s.dest.suggestions.map { res ->
@@ -141,18 +140,16 @@ internal fun CtaEditor(s: CtaFormState) {
         )
 
         CtaSubtitle(R.string.partner_cta_icon)
-        WrapRow(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        WrapRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val shown = if (s.icon !in CtaPrimaryIcons && ctaIcon(s.icon) != null) listOf(s.icon) + CtaPrimaryIcons else CtaPrimaryIcons
             shown.forEach { key ->
                 IconTile(selected = s.icon == key, description = key, onClick = { s.icon = key; s.iconAuto = false }) {
                     ctaIcon(key)?.let { Icon(it, null, modifier = Modifier.size(22.dp)) }
                 }
-                IconDivider()
             }
             IconTile(selected = s.icon == CtaNoIcon, description = stringResource(R.string.partner_cta_no_icon), onClick = { s.icon = CtaNoIcon; s.iconAuto = false }) {
                 Icon(Icons.Outlined.Block, null, modifier = Modifier.size(22.dp))
             }
-            IconDivider()
             PlusTile(stringResource(R.string.partner_cta_more_icons)) { iconsDialog = true }
         }
     }
@@ -170,6 +167,7 @@ internal fun CtaEditor(s: CtaFormState) {
                     }
                 }
             },
+            containerColor = Neu.background,
             confirmButton = { TextButton({ iconsDialog = false }) { Text(stringResource(R.string.partner_cta_done)) } },
         )
     }
@@ -193,13 +191,8 @@ private fun CtaSubtitle(label: Int) {
 
 @Composable
 private fun DestCard(dest: CtaDest, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
     Row(
-        modifier.heightIn48()
-            .shadow(3.dp, shape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.18f))
-            .clip(shape)
-            .background(if (selected) PartnerColors.tealLight else PartnerColors.cardSurface)
-            .border(if (selected) 2.dp else 1.dp, if (selected) PartnerColors.accent else ctaOutline(), shape)
+        modifier.heightIn48().neu(14.dp, pressed = selected).clip(RoundedCornerShape(14.dp))
             .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -214,7 +207,7 @@ private fun Modifier.heightIn48(): Modifier = this.height(52.dp)
 private fun IconTile(selected: Boolean, description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
-        Modifier.size(44.dp).clip(shape).background(if (selected) PartnerColors.tealMid else Color.Transparent)
+        Modifier.size(44.dp).neu(12.dp, pressed = selected).clip(shape)
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -225,57 +218,42 @@ private fun IconTile(selected: Boolean, description: String, onClick: () -> Unit
 }
 
 @Composable
-private fun IconDivider() {
-    Box(Modifier.padding(horizontal = 2.dp).width(1.dp).height(20.dp).background(ctaOutline()))
-}
-
-@Composable
 private fun PlusTile(description: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val size = 44.dp
     Box(
-        Modifier.size(size).clip(shape).border(1.dp, PartnerColors.divider, shape)
+        Modifier.size(size).neu(12.dp).clip(shape)
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { Icon(Icons.Outlined.Add, null, tint = PartnerColors.textPrimary, modifier = Modifier.size(20.dp)) }
 }
 
-/** Light gray outline used by the CTA placeholders. */
-@Composable
-private fun ctaOutline(): Color = if (PartnerColors.isDark) PartnerColors.divider else Color(0xFFD3D9DA)
-
 private class CtaOption(val text: String, val selected: Boolean, val onClick: () -> Unit)
 
-/** Text-only options separated by thin vertical lines; teal text, selected one highlighted. */
+/** Text-only options; the selected one is pressed in. */
 @Composable
 private fun CtaTextOptions(options: List<CtaOption>) {
     val shape = RoundedCornerShape(8.dp)
-    WrapRow(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        options.forEachIndexed { i, o ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.clip(shape).background(if (o.selected) PartnerColors.tealMid else Color.Transparent)
-                        .clickable(role = Role.Button, onClick = o.onClick).padding(horizontal = 10.dp, vertical = 7.dp),
-                ) {
-                    Text(o.text, color = PartnerColors.accent, fontSize = 14.sp, fontWeight = if (o.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
-                }
-                if (i < options.lastIndex) Box(Modifier.padding(horizontal = 2.dp).width(1.dp).height(16.dp).background(ctaOutline()))
+    WrapRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        options.forEach { o ->
+            Box(
+                Modifier.neu(8.dp, pressed = o.selected).clip(shape)
+                    .clickable(role = Role.Button, onClick = o.onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(o.text, color = PartnerColors.accent, fontSize = 14.sp, fontWeight = if (o.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             }
         }
     }
 }
 
-/** Toggle: filled teal = opens in the traveler's chosen browser; outlined = opens inside the app (default). */
+/** Toggle: pressed in = opens in the traveler's chosen browser; raised = opens inside the app (default). */
 @Composable
 private fun BrowserPill(text: String, on: Boolean, onToggle: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    val onAccent = if (PartnerColors.isDark) Color(0xFF0F1415) else Color.White
     Box(
-        Modifier.height(30.dp).clip(shape)
-            .background(if (on) PartnerColors.accent else Color.Transparent)
-            .border(1.dp, if (on) PartnerColors.accent else ctaOutline(), shape)
+        Modifier.height(30.dp).neu(15.dp, pressed = on).clip(shape)
             .clickable(role = Role.Switch, onClick = onToggle).semantics { stateDescription = if (on) "On" else "Off" }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = if (on) onAccent else PartnerColors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(text, color = PartnerColors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
