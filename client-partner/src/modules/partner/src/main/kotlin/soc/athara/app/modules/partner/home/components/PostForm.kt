@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.ui.platform.LocalConfiguration
@@ -441,14 +443,15 @@ internal fun PostForm(
                             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp),
                         )
                     }
-                    Spacer(Modifier.height(32.dp))
+                    // Room for the floating pill, so the last item can scroll clear of it.
+                    Spacer(Modifier.height(72.dp))
                 }
-            }
 
-            DraftSaveSwitch(
-                draftEnabled = importing == 0, saveEnabled = valid, onDraft = saveDraft, onSave = publish,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 20.dp, vertical = 10.dp),
-            )
+                DraftSaveSwitch(
+                    draftEnabled = importing == 0, saveEnabled = valid, onDraft = saveDraft, onSave = publish,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 12.dp),
+                )
+            }
         }
     }
 
@@ -550,29 +553,31 @@ private fun PublishButton(label: String, enabled: Boolean, onClick: () -> Unit, 
     }
 }
 
-/** One pill holding both actions, styled like a switch: "Save" is the solid black side. */
+/** One floating pill holding both actions, styled like a switch: "Save" is always solid black. */
 @Composable
 private fun DraftSaveSwitch(
     draftEnabled: Boolean, saveEnabled: Boolean, onDraft: () -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier,
 ) {
     val pill = RoundedCornerShape(50)
-    Row(modifier.fillMaxWidth().clip(pill).border(1.dp, PartnerColors.divider, pill).padding(4.dp)) {
+    Row(
+        modifier.fillMaxWidth().height(36.dp).shadow(8.dp, pill).clip(pill)
+            .background(PartnerColors.cardSurface).padding(3.dp),
+    ) {
         Box(
-            Modifier.weight(1f).clip(pill).clickable(enabled = draftEnabled, role = Role.Button, onClick = onDraft)
-                .padding(vertical = 12.dp),
+            Modifier.weight(1f).fillMaxHeight().clip(pill).clickable(enabled = draftEnabled, role = Role.Button, onClick = onDraft),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 stringResource(R.string.partner_post_draft), color = PartnerColors.textPrimary,
-                fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                fontSize = 14.sp, fontWeight = FontWeight.Bold,
             )
         }
         Box(
-            Modifier.weight(1f).clip(pill).background(Color.Black.copy(alpha = if (saveEnabled) 1f else 0.35f))
-                .clickable(enabled = saveEnabled, role = Role.Button, onClick = onSave).padding(vertical = 12.dp),
+            Modifier.weight(1f).fillMaxHeight().clip(pill).background(Color.Black)
+                .clickable(enabled = saveEnabled, role = Role.Button, onClick = onSave),
             contentAlignment = Alignment.Center,
         ) {
-            Text(stringResource(R.string.partner_post_save), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.partner_post_save), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
