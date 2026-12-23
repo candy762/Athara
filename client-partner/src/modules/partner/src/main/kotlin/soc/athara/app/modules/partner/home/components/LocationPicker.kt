@@ -251,7 +251,7 @@ private fun MapPreview(place: PostPlace, accent: Color, onClick: () -> Unit) {
                         CameraPosition.Builder().target(LatLng(place.latitude, place.longitude)).zoom(15.0).build(),
                     ),
             )
-            snapshotter.start { picture = it.bitmap }
+            snapshotter.start({ snapshot -> picture = snapshot.bitmap })
             onDispose { snapshotter.cancel() }
         }
         picture?.let {
