@@ -1,6 +1,5 @@
 package soc.athara.app.modules.partner.home.components
 
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Museum
 import androidx.compose.material.icons.outlined.Explore
@@ -390,13 +389,17 @@ internal fun PostForm(
                 ) {
                     Spacer(Modifier.height(8.dp))
                     FormSection(stringResource(R.string.partner_field_category), stringResource(R.string.partner_showcase_card_required)) {
-                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ShowcaseCardCategory.entries.forEach { c ->
-                                val selected = c.key == type
-                                CategoryChip(
-                                    label = stringResource(c.label), icon = c.icon, selected = selected,
-                                    onClick = { type = c.key },
-                                )
+                        // Two per line with plain rows: FlowRow crashes on this app's runtime Compose version.
+                        ShowcaseCardCategory.entries.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { c ->
+                                    Box(Modifier.weight(1f)) {
+                                        CategoryChip(
+                                            label = stringResource(c.label), icon = c.icon, selected = c.key == type,
+                                            onClick = { type = c.key },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -684,7 +687,7 @@ private fun CategoryChip(label: String, icon: ImageVector, selected: Boolean, on
     val content = if (selected) onAccent else PartnerColors.textPrimary
     val shape = RoundedCornerShape(50)
     Row(
-        Modifier.clip(shape)
+        Modifier.fillMaxWidth().clip(shape)
             .background(if (selected) formAccent() else Color.Transparent)
             .border(1.dp, if (selected) formAccent() else PartnerColors.divider, shape)
             .clickable(role = Role.RadioButton, onClick = onClick)

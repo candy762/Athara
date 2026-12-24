@@ -1,6 +1,8 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -14,7 +16,6 @@ import soc.athara.app.modules.partner.R
 import soc.athara.app.modules.partner.map.PostPlace
 
 /** Main pin first, then branches or numbered route stops. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LocationSection(
     type: String?,
@@ -37,7 +38,7 @@ internal fun LocationSection(
     )
     if (type == "EVENTS") PinSwitch(R.string.partner_pin_online, details, "online")
     if (type == "NATURE" || type == "HIDDEN_GEMS") PinSwitch(R.string.partner_pin_area, details, "area")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("one" to R.string.partner_pin_one, "branches" to R.string.partner_pin_branches, "route" to R.string.partner_pin_route)
             .forEach { (key, label) ->
                 FilterChip(selected = kind == key, onClick = { details["locationType"] = key }, label = { Text(stringResource(label)) })

@@ -2,7 +2,6 @@ package soc.athara.app.modules.partner.home.components
 
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Switch
 import androidx.compose.ui.Alignment
@@ -144,13 +143,13 @@ internal object PostDetails {
                     Row(Modifier.fillMaxWidth()) { DetailField(f, values[f.key].orEmpty()) { onChange(f.key, it) } }
                 }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (Block.entries - on.toSet()).forEach { block ->
+            (Block.entries - on.toSet()).chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { block ->
                     OutlinedButton(onClick = { set(on + block) }) {
                         Text("+ " + stringResource(block.label), color = formAccent())
                     }
                 }
-            }
+            } }
         }
     }
 
