@@ -1,5 +1,9 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Museum
 import androidx.compose.material.icons.outlined.Explore
@@ -218,6 +222,7 @@ internal fun PostForm(
     var ctaOpen by remember { mutableStateOf(!start?.ctaType.isNullOrBlank()) }
     val cta = remember { CtaFormState(start).also { if (it.label.isBlank()) it.label = context.getString(it.dest.suggestions.first()) } }
     var imagePath by remember { mutableStateOf(draft?.imagePath ?: originalPath) }
+    val last = remember { context.getSharedPreferences("post_suggestions", Context.MODE_PRIVATE) }
     var type by remember {
         mutableStateOf(PostDetails.category(start?.categories?.firstOrNull()))
     }
@@ -301,6 +306,14 @@ internal fun PostForm(
     val publish: () -> Unit = {
         val featuredPath = imagePath
         if (valid && featuredPath != null) {
+            last.edit().apply {
+                putString("$ownerKey.category", type)
+                places.firstOrNull()?.let {
+                    putString("$ownerKey.place", it.name)
+                    putString("$ownerKey.lat", it.latitude.toString())
+                    putString("$ownerKey.lng", it.longitude.toString())
+                }
+            }.apply()
             
             if (originalPath != null && originalPath != featuredPath) deleteShowcaseCardImage(originalPath)
             if (draftPath != featuredPath && draftPath != originalPath) deleteShowcaseCardImage(draftPath)
@@ -351,87 +364,89 @@ internal fun PostForm(
                 )
             }
 
-            // Full-width photo under the header, with a fixed panel over its lower edge. The panel's content scrolls.
-            val photoHeight = (LocalConfiguration.current.screenHeightDp * 0.34f).dp
-            // The photo steps aside while the keyboard is open, so the field being typed in has room.
-            val typing = WindowInsets.isImeVisible
-            val overlap = 24.dp
+            // One cover carries the photo and the words; everything else is a row that opens in place.
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (!typing) {
+                Column(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()),
+                ) {
                     val featured = rememberFileBitmap(imagePath, maxSide = 1400)
-                    Box(
-                        Modifier.fillMaxWidth().height(photoHeight).background(PartnerColors.surfaceMuted),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    val coverHeight = (LocalConfiguration.current.screenHeightDp * 0.52f).dp
+                    Box(Modifier.fillMaxWidth().heightIn(min = coverHeight).background(PartnerColors.surfaceMuted)) {
                         if (featured != null) {
-                            // Tapping the photo only opens it full-view; changing it is done with the Edit button.
                             Image(
                                 featured, null, contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().clickable(role = Role.Button) { viewFeatured = true },
+                                modifier = Modifier.matchParentSize().clickable(role = Role.Button) { viewFeatured = true },
                             )
                             EditPhotoPill(
                                 onClick = { pickFeatured.launch(imageOnly) },
                                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
                             )
                         } else {
-                            AddPhotoButton(onClick = { pickFeatured.launch(imageOnly) })
+                            Box(Modifier.align(Alignment.Center)) { AddPhotoButton(onClick = { pickFeatured.launch(imageOnly) }) }
                         }
+                        CoverText(
+                            title = header, onTitle = { header = it.take(HeaderLimit) },
+                            description = description, onDescription = { description = it.take(DescriptionLimit) },
+                            modifier = Modifier.align(Alignment.BottomStart),
+                        )
                     }
-                }
 
-                Column(
-                    Modifier.fillMaxSize()
-                        .padding(top = if (typing) 0.dp else photoHeight - overlap)
-                        .clip(RoundedCornerShape(topStart = overlap, topEnd = overlap))
-                        .background(MaterialTheme.colorScheme.background)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
-                ) {
-                    Spacer(Modifier.height(8.dp))
-                    FormSection(stringResource(R.string.partner_field_category), stringResource(R.string.partner_showcase_card_required)) {
-                        // Two per line with plain rows: FlowRow crashes on this app's runtime Compose version.
-                        ShowcaseCardCategory.entries.chunked(2).forEach { pair ->
-                            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                pair.forEach { c ->
-                                    Box(Modifier.weight(1f)) {
-                                        CategoryChip(
-                                            label = stringResource(c.label), icon = c.icon, selected = c.key == type,
-                                            onClick = { type = c.key },
-                                        )
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        var openRow by rememberSaveable { mutableStateOf<String?>(null) }
+                        fun toggle(row: String) { openRow = if (openRow == row) null else row }
+                        val chosen = ShowcaseCardCategory.entries.firstOrNull { it.key == type }
+
+                        ExpandRow(
+                            R.string.partner_field_category,
+                            chosen?.let { stringResource(it.label) } ?: stringResource(R.string.partner_row_add_category),
+                            open = openRow == "category", onToggle = { toggle("category") },
+                        ) {
+                            ShowcaseCardCategory.entries.chunked(2).forEach { pair ->
+                                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    pair.forEach { c ->
+                                        Box(Modifier.weight(1f)) {
+                                            CategoryChip(
+                                                label = stringResource(c.label), icon = c.icon, selected = c.key == type,
+                                                onClick = { type = c.key; openRow = null },
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
+                        // Suggestions come from the last published post and apply only when tapped.
+                        val lastCategory = ShowcaseCardCategory.entries.firstOrNull { it.key == last.getString("$ownerKey.category", null) }
+                        if (type == null && lastCategory != null) {
+                            Suggestion(stringResource(lastCategory.label)) { type = lastCategory.key }
+                        }
 
-                    FormSection(stringResource(R.string.partner_showcase_card_description), stringResource(R.string.partner_showcase_card_required)) {
-                        FormTextField(
-                            description, { description = it.take(DescriptionLimit) },
-                            stringResource(R.string.partner_showcase_card_description_hint),
-                            singleLine = false, minHeight = 96.dp, footer = "${description.length} / $DescriptionLimit",
-                        )
-                    }
+                        ExpandRow(
+                            R.string.partner_section_location,
+                            places.firstOrNull()?.name ?: stringResource(
+                                if (PostDetails.pinRequired(type, details)) R.string.partner_row_add_location else R.string.partner_row_optional,
+                            ),
+                            open = openRow == "location", onToggle = { toggle("location") },
+                        ) {
+                            LocationSection(
+                                type = type, details = details, places = places,
+                                plainText = initial?.location?.ifBlank { null } ?: defaultLocation,
+                                onPlacesChange = onPlacesChange, onOpenMap = onPickLocation,
+                            )
+                        }
+                        val lastName = last.getString("$ownerKey.place", null)
+                        if (places.isEmpty() && lastName != null) {
+                            Suggestion(lastName) {
+                                val lat = last.getString("$ownerKey.lat", null)?.toDoubleOrNull()
+                                val lng = last.getString("$ownerKey.lng", null)?.toDoubleOrNull()
+                                if (lat != null && lng != null) onPlacesChange(listOf(PostPlace(lastName, lat, lng)))
+                            }
+                        }
 
-                    FormSection(stringResource(R.string.partner_showcase_card_field_name), stringResource(R.string.partner_showcase_card_optional)) {
-                        FormTextField(
-                            header, { header = it.take(HeaderLimit) }, stringResource(R.string.partner_showcase_card_title_hint),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                        )
-                    }
-
-                    if (type != null) {
-                        PostDetails.Blocks(type, details) { key, value -> details[key] = value }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                    LocationSection(
-                        type = type, details = details,
-                        places = places,
-                        plainText = initial?.location?.ifBlank { null } ?: defaultLocation,
-                        onPlacesChange = onPlacesChange,
-                        onOpenMap = onPickLocation,
-                    )
-
+                        ExpandRow(
+                            R.string.partner_section_details, stringResource(R.string.partner_row_optional),
+                            open = openRow == "details", onToggle = { toggle("details") },
+                        ) {
+                            if (type != null) PostDetails.Blocks(type, details) { key, value -> details[key] = value }
                     FormSection(stringResource(R.string.partner_showcase_card_showcase), stringResource(R.string.partner_showcase_card_optional)) {
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -459,6 +474,8 @@ internal fun PostForm(
                         CtaEditor(cta)
                     }
 
+                        }
+                    }
                     if (onDelete != null) {
                         DeleteButton(
                             label = stringResource(if (confirmDelete) R.string.partner_showcase_card_delete_confirm else R.string.partner_showcase_card_delete),
@@ -520,12 +537,71 @@ private fun CollapsibleSection(
 }
 
 
+/** Title and description typed straight on the photo, over a fade that keeps them readable. */
+@Composable
+private fun CoverText(
+    title: String, onTitle: (String) -> Unit, description: String, onDescription: (String) -> Unit, modifier: Modifier = Modifier,
+) {
+    var writing by remember { mutableStateOf(false) }
+    Column(
+        modifier.fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))))
+            .padding(start = 20.dp, end = 20.dp, top = 56.dp, bottom = 16.dp),
+    ) {
+        CoverField(title, onTitle, R.string.partner_showcase_card_title_hint, TextStyle(color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold), 2)
+        Spacer(Modifier.height(8.dp))
+        CoverField(
+            description, onDescription, R.string.partner_showcase_card_description_hint,
+            TextStyle(color = Color.White, fontSize = 15.sp), if (writing) 8 else 3,
+            Modifier.onFocusChanged { writing = it.isFocused },
+        )
+    }
+}
+
+@Composable
+private fun CoverField(value: String, onChange: (String) -> Unit, hint: Int, style: TextStyle, lines: Int, modifier: Modifier = Modifier) {
+    BasicTextField(
+        value, onChange, modifier.fillMaxWidth(), textStyle = style, maxLines = lines, cursorBrush = SolidColor(Color.White),
+        decorationBox = { field ->
+            Box {
+                if (value.isEmpty()) Text(stringResource(hint), style = style.copy(color = Color.White.copy(alpha = 0.75f)))
+                field()
+            }
+        },
+    )
+}
+
+/** A row showing its current value; its choices open underneath it. */
+@Composable
+private fun ExpandRow(label: Int, value: String, open: Boolean, onToggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).padding(vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(label), color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                value, color = PartnerColors.textSecondary, fontSize = 14.sp, maxLines = 1,
+                textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+            )
+            Icon(Icons.Outlined.KeyboardArrowDown, null, tint = PartnerColors.textSecondary, modifier = Modifier.rotate(if (open) 180f else 0f))
+        }
+        if (open) content()
+        HorizontalDivider(color = PartnerColors.divider)
+    }
+}
+
+@Composable
+private fun Suggestion(name: String, onConfirm: () -> Unit) {
+    TextButton(onClick = onConfirm) { Text(stringResource(R.string.partner_suggestion_use, name), color = formAccent(), fontSize = 14.sp) }
+}
+
 @Composable
 private fun FormSection(title: String?, tag: String?, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
         if (title != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(title, color = PartnerColors.textSecondary, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 if (tag != null) Text(tag, color = PartnerColors.textSecondary, fontSize = 14.sp)
             }
             Spacer(Modifier.height(10.dp))

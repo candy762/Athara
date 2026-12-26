@@ -390,4 +390,15 @@
     <string name="partner_pin_route">Meeting point and route</string>
     <string name="partner_pin_make_main">Make main</string>
     <string name="partner_pin_add">Add points on the map</string>
+    <string name="partner_category_question">What is your post about?</string>
+    <string name="partner_category_change">Change</string>
+    <string name="partner_section_basics">Basics</string>
+    <string name="partner_section_location">Location</string>
+    <string name="partner_more_show">More photos and action button</string>
+    <string name="partner_more_hide">Hide extra options</string>
+    <string name="partner_pin_more">Add more locations</string>
+    <string name="partner_row_add_category">Add a category</string>
+    <string name="partner_row_add_location">Add a location</string>
+    <string name="partner_row_optional">Optional</string>
+    <string name="partner_suggestion_use">Use %1$s?</string>
 </resources>

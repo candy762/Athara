@@ -81,12 +81,10 @@ internal object PostDetails {
         return v
     }
 
+    // Few fields up front; every other block is one tap away.
     private fun defaults(type: String?) = when (type) {
-        "ATTRACTIONS" -> listOf(Block.Price, Block.Schedule)
-        "FOOD_DRINKS" -> listOf(Block.Price)
-        "ACTIVITIES" -> listOf(Block.Price, Block.Schedule, Block.Booking)
-        "ACCOMMODATIONS" -> listOf(Block.Price, Block.Options, Block.Booking)
-        "EVENTS" -> listOf(Block.Schedule, Block.Price)
+        "ATTRACTIONS", "FOOD_DRINKS", "ACTIVITIES", "ACCOMMODATIONS" -> listOf(Block.Price)
+        "EVENTS" -> listOf(Block.Schedule)
         else -> emptyList()
     }
 

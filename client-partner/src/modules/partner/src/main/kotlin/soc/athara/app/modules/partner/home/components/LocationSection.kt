@@ -5,7 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -38,11 +39,16 @@ internal fun LocationSection(
     )
     if (type == "EVENTS") PinSwitch(R.string.partner_pin_online, details, "online")
     if (type == "NATURE" || type == "HIDDEN_GEMS") PinSwitch(R.string.partner_pin_area, details, "area")
+    var more by rememberSaveable { mutableStateOf(false) }
+    if (!more && kind == "one" && places.size < 2) {
+        TextButton(onClick = { more = true }) { Text(stringResource(R.string.partner_pin_more), color = formAccent()) }
+    } else {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("one" to R.string.partner_pin_one, "branches" to R.string.partner_pin_branches, "route" to R.string.partner_pin_route)
             .forEach { (key, label) ->
                 FilterChip(selected = kind == key, onClick = { details["locationType"] = key }, label = { Text(stringResource(label)) })
             }
+    }
     }
     // Extra points stay listed even after switching back to one pin, so none are hidden.
     places.drop(1).forEachIndexed { i, place ->
