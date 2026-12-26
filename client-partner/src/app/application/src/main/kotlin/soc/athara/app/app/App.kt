@@ -20,13 +20,11 @@ class App : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     
-    private val autoHide = AutoHideSystemBars()
 
     private val syncInstallers: List<SyncInstaller> = emptyList()
 
     override fun onCreate() {
         super.onCreate()
-        registerActivityLifecycleCallbacks(autoHide)
 
         
         Core.init(
@@ -58,7 +56,6 @@ class App : Application() {
                 .map { it?.id }
                 .distinctUntilChanged()
                 .collect { userId ->
-                    autoHide.setLoggedIn(userId != null)
                     if (userId != null) {
                         SyncCoordinator.schedulePeriodic(this@App)
                         SyncCoordinator.requestSync(this@App)

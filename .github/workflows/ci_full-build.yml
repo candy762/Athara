@@ -17,10 +17,6 @@ name: CI
 # Backend tests run against a real PostgreSQL service (DATABASE_URL_TEST), so the integration
 # tests in backend/tests/api.rs actually execute instead of skipping themselves.
 #
-# build-backend-arm64 cross-compiles a static aarch64 (musl) binary for the phone (proot-distro
-# Ubuntu) and uploads it as the "backend-aarch64" artifact (a .tar.gz, which keeps the +x bit).
-# Runs on every push, pull request and manual run (not "fix_format"). It does not wait for the tests.
-#
 # One notification at the end reports the combined result of every job.
 
 on:
@@ -66,7 +62,7 @@ jobs:
           git commit -am "style: cargo fmt"
           git push
 
-  # Decides whether the backend job is needed (push / PR only).
+  # Decides whether the backend job and the client-personal check are needed (push / PR only).
   changes:
     name: Detect backend changes
     if: ${{ github.event_name != 'workflow_dispatch' }}
@@ -76,6 +72,7 @@ jobs:
       pull-requests: read
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
+      personal: ${{ steps.filter.outputs.personal }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -84,6 +81,9 @@ jobs:
           filters: |
             backend:
               - 'backend/**'
+              - '.github/workflows/ci_full-build.yml'
+            personal:
+              - 'client-personal/**'
               - '.github/workflows/ci_full-build.yml'
 
   backend:
@@ -143,48 +143,18 @@ jobs:
           -A clippy::explicit_auto_deref
       - run: cargo test
 
-  # Static aarch64 binary for the phone. musl + cargo-zigbuild = no glibc version dependency.
-  build-backend-arm64:
-    name: Build backend (aarch64 for phone)
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.fix_format) }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-unknown-linux-musl
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: backend
-          key: aarch64-musl
-      - name: Install cargo-zigbuild
-        run: pip install cargo-zigbuild
-      - name: Build release binary
-        working-directory: backend
-        run: cargo zigbuild --release --target aarch64-unknown-linux-musl
-      - name: Package
-        run: |
-          file backend/target/aarch64-unknown-linux-musl/release/backend-rust
-          mkdir out
-          cp backend/target/aarch64-unknown-linux-musl/release/backend-rust out/
-          cp backend/.env.example out/
-          tar -czf backend-aarch64.tar.gz -C out .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: backend-aarch64
-          path: backend-aarch64.tar.gz
-          if-no-files-found: error
-
   # One job = one log. The repo holds two independent Android builds
   # (client-personal, client-partner). Each has its own settings.gradle.kts and its own
   # gradlew + gradle/wrapper, so every Gradle step runs inside the client's folder.
   #
-  # Order: test personal -> test partner -> build both APKs.
-  # Both test steps always run (so one log shows every failure); the APK is only
-  # built if both passed.
+  # Order: test personal -> test partner -> build the client-partner APKs.
+  # Both test steps always run (so one log shows every failure); the APKs are only
+  # built if both passed. client-personal and the backend are checked and tested only.
   android:
-    name: Test 2 clients & Build both clients
-    if: ${{ (github.event_name == 'workflow_dispatch' && !inputs.fix_format) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    name: Test both clients, build client-partner
+    needs: changes
+    # !cancelled(): "changes" is skipped on manual runs, which must not skip this job.
+    if: ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && !inputs.fix_format) || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-latest
 
     # A newer run on the same branch cancels the Android run still in progress.
@@ -211,7 +181,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       # ---- Tests: both clients ----
+      # Skipped only when we know it did not change; manual runs always check it.
       - name: Test client-personal
+        if: ${{ needs.changes.outputs.personal != 'false' }}
         working-directory: client-personal
         run: |
           chmod +x gradlew
@@ -224,23 +196,12 @@ jobs:
           chmod +x gradlew
           ./gradlew check
 
-      # ---- Build: both clients (skipped if any test step failed) ----
+      # ---- Build: client-partner only (skipped if any test step failed) ----
       - name: Get commit message for artifact name
         id: vars
         run: |
           MSG="$(git log -1 --format=%s | sed 's/[^A-Za-z0-9._-]\+/-/g; s/^-//; s/-$//' | cut -c1-50)"
           echo "commit_msg=${MSG:-commit}" >> "$GITHUB_OUTPUT"
-
-      - name: Assemble Debug APK (client-personal)
-        working-directory: client-personal
-        run: ./gradlew assembleDebug
-
-      - name: Upload Debug APK (client-personal)
-        uses: actions/upload-artifact@v4
-        with:
-          name: apkD-personal-${{ steps.vars.outputs.commit_msg }}
-          path: client-personal/src/app/application/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
 
       - name: Assemble Debug APK (client-partner)
         working-directory: client-partner
@@ -251,18 +212,6 @@ jobs:
         with:
           name: apkD-partner-${{ steps.vars.outputs.commit_msg }}
           path: client-partner/src/app/application/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-
-      # Small sideload build (arm64 only, R8 + resource shrinking): the one to install on the phone.
-      - name: Assemble Slim APK (client-partner)
-        working-directory: client-partner
-        run: ./gradlew assembleSlim
-
-      - name: Upload Slim APK (client-partner)
-        uses: actions/upload-artifact@v4
-        with:
-          name: apkSlim-partner-${{ steps.vars.outputs.commit_msg }}
-          path: client-partner/src/app/application/build/outputs/apk/slim/*.apk
           if-no-files-found: error
 
       - name: Archive Reports & Logs
@@ -281,7 +230,7 @@ jobs:
   # Skipped jobs (e.g. backend on a docs-only push) don't count as failures.
   notify:
     name: Notify phone
-    needs: [changes, backend, build-backend-arm64, android, format]
+    needs: [changes, backend, android, format]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
