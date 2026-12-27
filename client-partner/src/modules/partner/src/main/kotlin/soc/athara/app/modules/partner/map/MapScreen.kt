@@ -69,9 +69,13 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.RasterLayer
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.*
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.RasterSource
+import org.maplibre.android.style.sources.TileSet
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
@@ -139,6 +143,39 @@ private fun formatDistance(m: Double): String = when {
     m < 1000 -> "${(Math.round(m / 10.0) * 10).toInt()} m"
     m < 10_000 -> "%.1f km".format(m / 1000)
     else -> "${Math.round(m / 1000)} km"
+}
+
+/**
+ * Replaces the flat vector basemap surface with Esri World Imagery while keeping
+ * the style's symbol labels above the imagery. Native 3D buildings, AO, pins,
+ * and infrastructure overlays are added afterwards and therefore remain visible.
+ *
+ * Imagery is an online raster basemap; it does not supply building heights or 3D geometry.
+ */
+private const val SATELLITE_SOURCE = "satellite-world-imagery"
+private const val SATELLITE_LAYER = "satellite-world-imagery-layer"
+private const val ESRI_IMAGERY_TILES =
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+
+private fun ensureSatelliteImagery(style: Style) {
+    if (style.getSource(SATELLITE_SOURCE) == null) {
+        val tiles = TileSet("2.2.0", ESRI_IMAGERY_TILES).apply {
+            attribution = "Sources: Esri, Vantor, Earthstar Geographics, and the GIS User Community"
+        }
+        style.addSource(RasterSource(SATELLITE_SOURCE, tiles, 256))
+    }
+    if (style.getLayer(SATELLITE_LAYER) != null) return
+
+    val imagery = RasterLayer(SATELLITE_LAYER, SATELLITE_SOURCE).withProperties(
+        rasterOpacity(1f),
+        rasterFadeDuration(0f),
+        rasterResampling(Property.RASTER_RESAMPLING_LINEAR),
+    )
+    // Keep all original labels/icons readable, while satellite pixels replace the
+    // vector land/road surface. 3D and custom overlays are inserted after this call.
+    val firstSymbol = style.layers.firstOrNull { it is SymbolLayer }
+    if (firstSymbol != null) style.addLayerBelow(imagery, firstSymbol.id)
+    else style.addLayer(imagery)
 }
 
 /** Adds extruded buildings if the style has an OpenMapTiles source but no 3D layer yet. */
@@ -538,6 +575,7 @@ internal fun MapScreen(post: PostMode? = null) {
     LaunchedEffect(map) {
         val m = map ?: return@LaunchedEffect
         m.setStyle(Style.Builder().fromUri(LIBERTY_STYLE)) { style ->
+            ensureSatelliteImagery(style)
             ensureBuildings3D(style)
             keepExtrusionsVisible(style)
             solidBuildings(style)
