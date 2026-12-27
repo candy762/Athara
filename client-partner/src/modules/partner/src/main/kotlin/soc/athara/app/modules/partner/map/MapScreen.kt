@@ -218,32 +218,62 @@ private fun ensureBuildingGround(style: Style) {
 }
 
 private const val CONTACT_SHADOW = "building-contact-shadow"
+private const val CONTACT_SHADOW_MID = "building-contact-shadow-mid"
+private const val CONTACT_SHADOW_CORE = "building-contact-shadow-core"
 
 /**
- * Cheap "ambient occlusion": a soft, blurred dark halo along building footprints at ground
- * level, drawn beneath the building extrusions. Approximates contact shadows only; it does
- * not shade wall corners. Works with whichever building extrusion layer the style provides.
+ * Kotlin/MapLibre ambient-occlusion treatment for extruded buildings.
+ *
+ * Three independently blurred footprint passes build a strong, soft-to-dense contact
+ * shadow beneath each extrusion. The broad pass gives the footprint a soft ambient
+ * falloff; the middle pass adds occlusion around the base; the narrow core anchors the
+ * building to the ground. All passes are inserted below the extrusion and inherit its
+ * filter, so non-extruded footprints do not receive a stray shadow.
+ *
+ * This is a native 2D footprint approximation of AO, not a screen-space wall shader.
  */
 private fun ensureContactShadow(style: Style) {
     if (style.getSource("openmaptiles") == null) return
-    if (style.getLayer(CONTACT_SHADOW) != null) return
-    val ext = style.layers.firstOrNull { it is FillExtrusionLayer && it.id.contains("building") } as? FillExtrusionLayer ?: return
-    val shadow = LineLayer(CONTACT_SHADOW, "openmaptiles").withSourceLayer("building").withProperties(
-        lineColor(AColor.BLACK),
-        lineOpacity(0.18f),
-        lineBlur(6f),
-        lineJoin(Property.LINE_JOIN_ROUND), // mitre joins were drawing black spikes at every corner
-        lineCap(Property.LINE_CAP_ROUND),
-        lineWidth(
-            Expression.interpolate(
-                Expression.linear(), Expression.zoom(),
-                Expression.stop(15, 3f), Expression.stop(19, 14f),
-            )
-        ),
+    val ext = style.layers.firstOrNull {
+        it is FillExtrusionLayer && it.id.contains("building")
+    } as? FillExtrusionLayer ?: return
+
+    data class AoPass(
+        val id: String,
+        val opacity: Float,
+        val blur: Float,
+        val widthAt15: Float,
+        val widthAt19: Float,
     )
-    // only outline buildings that are really extruded, so no shadow appears under a missing building
-    runCatching { ext.filter?.let { shadow.setFilter(it) } }
-    style.addLayerBelow(shadow, ext.id)
+
+    val passes = listOf(
+        AoPass(CONTACT_SHADOW, 0.24f, 12f, 5f, 22f),
+        AoPass(CONTACT_SHADOW_MID, 0.38f, 6f, 3f, 13f),
+        AoPass(CONTACT_SHADOW_CORE, 0.56f, 2f, 1.5f, 5.5f),
+    )
+
+    passes.forEach { pass ->
+        if (style.getLayer(pass.id) != null) return@forEach
+        val shadow = LineLayer(pass.id, "openmaptiles")
+            .withSourceLayer("building")
+            .withProperties(
+                lineColor(AColor.BLACK),
+                lineOpacity(pass.opacity),
+                lineBlur(pass.blur),
+                lineJoin(Property.LINE_JOIN_ROUND),
+                lineCap(Property.LINE_CAP_ROUND),
+                lineWidth(
+                    Expression.interpolate(
+                        Expression.linear(), Expression.zoom(),
+                        Expression.stop(15, pass.widthAt15),
+                        Expression.stop(19, pass.widthAt19),
+                    )
+                ),
+            )
+        // Keep AO aligned with the same building subset as the 3D extrusion layer.
+        runCatching { ext.filter?.let { shadow.setFilter(it) } }
+        style.addLayerBelow(shadow, ext.id)
+    }
 }
 
 private fun addPinsLayer(style: Style) {
