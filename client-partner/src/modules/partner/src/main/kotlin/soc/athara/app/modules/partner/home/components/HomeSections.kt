@@ -2,7 +2,6 @@ package soc.athara.app.modules.partner.home.components
 
 import soc.athara.app.shared.designsystem.themed
 import soc.athara.app.shared.designsystem.AppPalette
-import androidx.compose.ui.graphics.painter.ColorPainter
 import soc.athara.app.modules.partner.assets.RemoteFonts
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.text.font.FontFamily
@@ -251,16 +250,16 @@ internal fun PartnerActionButton(icon: Painter, label: String, onClick: () -> Un
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            if (AppPalette.dark) ColorPainter(AppPalette.Lime) else painterResource(R.drawable.partner_create_post_bg), contentDescription = null,
-            contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize(),
+            painterResource(if (AppPalette.dark) R.drawable.partner_create_post_bg_dark else R.drawable.partner_create_post_bg), contentDescription = null,
+            contentScale = if (AppPalette.dark) ContentScale.FillBounds else ContentScale.Crop, modifier = Modifier.matchParentSize(),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                icon, contentDescription = null, tint = themed(Color.White, AppPalette.OnLime),
+                icon, contentDescription = null, tint = Color.White,
                 modifier = Modifier.padding(end = 8.dp).size(CreatePostContentSize),
             )
             Text(
-                label, color = themed(Color.White, AppPalette.OnLime),
+                label, color = Color.White,
                 fontFamily = CreatePostFont, fontWeight = FontWeight.Black,
                 fontSize = with(LocalDensity.current) { CreatePostContentSize.toSp() }, maxLines = 1,
             )
@@ -293,7 +292,12 @@ private fun QuickAction(@DrawableRes icon: Int, label: String, onClick: () -> Un
                 .drawWithContent {
                     drawContent()
                     drawRect(
-                        Brush.linearGradient(listOf(themed(QuickActionDeepTeal, AppPalette.Lime), themed(Color.Black, AppPalette.Lime)), start = Offset.Zero, end = Offset(size.width, size.height)),
+                        if (AppPalette.dark) {
+                            // Lime holds past the middle so the #101828 end doesn't vanish into the background.
+                            Brush.linearGradient(0f to AppPalette.Lime, 0.5f to AppPalette.Lime, 1f to AppPalette.OnLime, start = Offset.Zero, end = Offset(size.width, size.height))
+                        } else {
+                            Brush.linearGradient(listOf(QuickActionDeepTeal, Color.Black), start = Offset.Zero, end = Offset(size.width, size.height))
+                        },
                         blendMode = BlendMode.SrcIn,
                     )
                 },

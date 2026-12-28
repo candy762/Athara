@@ -1,5 +1,6 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -192,12 +193,12 @@ private fun CtaSubtitle(label: Int) {
 @Composable
 private fun DestCard(dest: CtaDest, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.heightIn48().flat(14.dp, selected = selected).clip(RoundedCornerShape(14.dp))
+        modifier.heightIn48().flat(14.dp, selected = selected, solid = true).clip(RoundedCornerShape(14.dp))
             .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(dest.icon, null, tint = if (selected) formAccent() else PartnerColors.textPrimary, modifier = Modifier.size(20.dp))
-        Text(stringResource(dest.label), color = PartnerColors.textPrimary, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp), maxLines = 1)
+        Icon(dest.icon, null, tint = if (selected) AppPalette.OnLime else PartnerColors.textPrimary, modifier = Modifier.size(20.dp))
+        Text(stringResource(dest.label), color = if (selected) AppPalette.OnLime else PartnerColors.textPrimary, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp), maxLines = 1)
     }
 }
 
@@ -207,12 +208,12 @@ private fun Modifier.heightIn48(): Modifier = this.height(52.dp)
 private fun IconTile(selected: Boolean, description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
-        Modifier.size(44.dp).flat(12.dp, selected = selected).clip(shape)
+        Modifier.size(44.dp).flat(12.dp, selected = selected, solid = true).clip(shape)
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides formAccent(),
+            androidx.compose.material3.LocalContentColor provides if (selected) AppPalette.OnLime else formAccent(),
         ) { content() }
     }
 }
@@ -237,10 +238,10 @@ private fun CtaTextOptions(options: List<CtaOption>) {
     WrapRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         options.forEach { o ->
             Box(
-                Modifier.flat(8.dp, selected = o.selected).clip(shape)
+                Modifier.flat(8.dp, selected = o.selected, solid = true).clip(shape)
                     .clickable(role = Role.Button, onClick = o.onClick).padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Text(o.text, color = formAccent(), fontSize = 14.sp, fontWeight = if (o.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                Text(o.text, color = if (o.selected) AppPalette.OnLime else formAccent(), fontSize = 14.sp, fontWeight = if (o.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             }
         }
     }
@@ -251,9 +252,9 @@ private fun CtaTextOptions(options: List<CtaOption>) {
 private fun BrowserPill(text: String, on: Boolean, onToggle: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
-        Modifier.height(30.dp).flat(15.dp, selected = on).clip(shape)
+        Modifier.height(30.dp).flat(15.dp, selected = on, solid = true).clip(shape)
             .clickable(role = Role.Switch, onClick = onToggle).semantics { stateDescription = if (on) "On" else "Off" }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = formAccent(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(text, color = if (on) AppPalette.OnLime else formAccent(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }

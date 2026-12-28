@@ -761,16 +761,16 @@ private fun CategoryCard(category: ShowcaseCardCategory, selected: Boolean, onCl
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier.clip(shape)
-            .background(if (selected) formAccent().copy(alpha = 0.1f) else Color.Transparent)
-            .border(if (selected) 2.dp else 1.dp, if (selected) formAccent() else PartnerColors.divider, shape)
+            .background(if (selected) AppPalette.Lime else Color.Transparent)
+            .border(1.dp, if (selected) AppPalette.Lime else PartnerColors.divider, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(16.dp),
     ) {
-        Text(category.glyph, color = PartnerColors.textPrimary, fontSize = 22.sp)
+        Text(category.glyph, color = if (selected) AppPalette.OnLime else PartnerColors.textPrimary, fontSize = 22.sp)
         Spacer(Modifier.height(12.dp))
-        Text(stringResource(category.label), color = PartnerColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(category.label), color = if (selected) AppPalette.OnLime else PartnerColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
-        Text(stringResource(category.hint), color = PartnerColors.textSecondary, fontSize = 13.sp)
+        Text(stringResource(category.hint), color = if (selected) AppPalette.OnLime else PartnerColors.textSecondary, fontSize = 13.sp)
     }
 }
 

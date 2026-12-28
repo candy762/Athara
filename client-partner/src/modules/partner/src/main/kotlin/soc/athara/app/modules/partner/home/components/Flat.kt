@@ -1,5 +1,6 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,11 +24,16 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun formAccent(): Color = PartnerColors.accent
 
-/** Flat box: the page's own surface and a hairline; [selected] draws it in the accent. */
-internal fun Modifier.flat(radius: Dp, selected: Boolean = false): Modifier = composed {
+/** Flat box: the page's own surface and a hairline; [selected] draws it in the accent, or fills it lime with [solid]. */
+internal fun Modifier.flat(radius: Dp, selected: Boolean = false, solid: Boolean = false): Modifier = composed {
     val shape = RoundedCornerShape(radius)
-    background(MaterialTheme.colorScheme.background, shape)
-        .border(if (selected) 2.dp else 1.dp, if (selected) formAccent() else PartnerColors.divider, shape)
+    val filled = selected && solid
+    background(if (filled) AppPalette.Lime else MaterialTheme.colorScheme.background, shape)
+        .border(
+            if (selected) 2.dp else 1.dp,
+            if (filled) AppPalette.Lime else if (selected) formAccent() else PartnerColors.divider,
+            shape,
+        )
 }
 
 @Composable
