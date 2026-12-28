@@ -38,7 +38,7 @@ internal fun LocationSection(
         color = PartnerColors.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp),
     )
     if (type == "EVENTS") PinSwitch(R.string.partner_pin_online, details, "online")
-    if (type == "NATURE" || type == "HIDDEN_GEMS") PinSwitch(R.string.partner_pin_area, details, "area")
+    if (type == "PLACES") PinSwitch(R.string.partner_pin_area, details, "area")
     var more by rememberSaveable { mutableStateOf(false) }
     if (!more && kind == "one" && places.size < 2) {
         TextButton(onClick = { more = true }) { Text(stringResource(R.string.partner_pin_more), color = formAccent()) }

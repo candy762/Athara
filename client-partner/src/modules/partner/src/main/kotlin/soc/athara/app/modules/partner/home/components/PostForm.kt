@@ -1,5 +1,6 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.ColumnScope
@@ -147,15 +148,14 @@ private const val CtaLabelLimit = 30
 private val ThumbSize = 96.dp
 
 
-private enum class ShowcaseCardCategory(val key: String, val label: Int, val icon: ImageVector) {
-    NATURE("NATURE", R.string.partner_category_nature, Icons.Outlined.Park),
-    ATTRACTIONS("ATTRACTIONS", R.string.partner_category_attractions, Icons.Outlined.Attractions),
-    FOOD_DRINKS("FOOD_DRINKS", R.string.partner_category_food, Icons.Outlined.Restaurant),
-    ACTIVITIES("ACTIVITIES", R.string.partner_category_activities, Icons.Outlined.Hiking),
-    HIDDEN_GEMS("HIDDEN_GEMS", R.string.partner_category_gems, Icons.Outlined.Explore),
-    ACCOMMODATIONS("ACCOMMODATIONS", R.string.partner_category_stay, Icons.Outlined.Hotel),
-    LOCAL_CULTURE("LOCAL_CULTURE", R.string.partner_category_culture, Icons.Outlined.Museum),
-    EVENTS("EVENTS", R.string.partner_category_events, Icons.Outlined.Event),
+private enum class ShowcaseCardCategory(val key: String, val label: Int, val hint: Int, val glyph: String) {
+    PLACES("PLACES", R.string.partner_category_places, R.string.partner_category_places_hint, "⌖\uFE0E"),
+    FOOD_DRINKS("FOOD_DRINKS", R.string.partner_category_food, R.string.partner_category_food_hint, "♨\uFE0E"),
+    ACCOMMODATIONS("ACCOMMODATIONS", R.string.partner_category_stay, R.string.partner_category_stay_hint, "⌂\uFE0E"),
+    ACTIVITIES("ACTIVITIES", R.string.partner_category_activities, R.string.partner_category_activities_hint, "✳\uFE0E"),
+    EVENTS("EVENTS", R.string.partner_category_events, R.string.partner_category_events_hint, "◷\uFE0E"),
+    LOCAL_PRODUCTS("LOCAL_PRODUCTS", R.string.partner_category_products, R.string.partner_category_products_hint, "◇\uFE0E"),
+    LOCAL_SERVICES("LOCAL_SERVICES", R.string.partner_category_services, R.string.partner_category_services_hint, "↗\uFE0E"),
 }
 
 
@@ -394,28 +394,26 @@ internal fun PostForm(
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         var openRow by rememberSaveable { mutableStateOf<String?>(null) }
                         fun toggle(row: String) { openRow = if (openRow == row) null else row }
-                        val chosen = ShowcaseCardCategory.entries.firstOrNull { it.key == type }
+                        var categoryOpen by rememberSaveable { mutableStateOf(true) }
 
                         ExpandRow(
-                            R.string.partner_field_category,
-                            chosen?.let { stringResource(it.label) } ?: stringResource(R.string.partner_row_add_category),
-                            open = openRow == "category", onToggle = { toggle("category") },
+                            R.string.partner_field_category, value = null,
+                            open = categoryOpen, onToggle = { categoryOpen = !categoryOpen },
                         ) {
                             ShowcaseCardCategory.entries.chunked(2).forEach { pair ->
-                                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
                                     pair.forEach { c ->
-                                        Box(Modifier.weight(1f)) {
-                                            CategoryChip(
-                                                label = stringResource(c.label), icon = c.icon, selected = c.key == type,
-                                                onClick = { type = c.key; openRow = null },
-                                            )
-                                        }
+                                        CategoryCard(c, selected = c.key == type, onClick = { type = c.key }, Modifier.weight(1f).fillMaxHeight())
                                     }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
                         // Suggestions come from the last published post and apply only when tapped.
-                        val lastCategory = ShowcaseCardCategory.entries.firstOrNull { it.key == last.getString("$ownerKey.category", null) }
+                        val lastCategory = ShowcaseCardCategory.entries.firstOrNull { it.key == PostDetails.category(last.getString("$ownerKey.category", null)) }
                         if (type == null && lastCategory != null) {
                             Suggestion(stringResource(lastCategory.label)) { type = lastCategory.key }
                         }
@@ -527,7 +525,7 @@ private fun CollapsibleSection(
         ) {
             icon()
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(title, color = PartnerColors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = PartnerColors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 Text(subtitle, color = PartnerColors.textSecondary, fontSize = 14.sp, lineHeight = 19.sp)
             }
             Icon(Icons.Outlined.KeyboardArrowDown, null, tint = PartnerColors.textPrimary, modifier = Modifier.rotate(rotation))
@@ -573,14 +571,14 @@ private fun CoverField(value: String, onChange: (String) -> Unit, hint: Int, sty
 
 /** A row showing its current value; its choices open underneath it. */
 @Composable
-private fun ExpandRow(label: Int, value: String, open: Boolean, onToggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().animateContentSize()) {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(label), color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(
+            Text(stringResource(label), color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            if (value == null) Spacer(Modifier.weight(1f)) else Text(
                 value, color = PartnerColors.textSecondary, fontSize = 14.sp, maxLines = 1,
                 textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
             )
@@ -601,7 +599,7 @@ private fun FormSection(title: String?, tag: String?, content: @Composable () ->
     Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
         if (title != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = PartnerColors.textSecondary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(title, color = PartnerColors.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 if (tag != null) Text(tag, color = PartnerColors.textSecondary, fontSize = 14.sp)
             }
             Spacer(Modifier.height(10.dp))
@@ -758,20 +756,20 @@ private fun AddMoreTile(@StringRes label: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CategoryChip(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
-    val onAccent = if (PartnerColors.isDark) Color(0xFF0F1415) else Color.White
-    val content = if (selected) onAccent else PartnerColors.textPrimary
-    val shape = RoundedCornerShape(50)
-    Row(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(if (selected) formAccent() else Color.Transparent)
-            .border(1.dp, if (selected) formAccent() else PartnerColors.divider, shape)
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun CategoryCard(category: ShowcaseCardCategory, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier.clip(shape)
+            .background(if (selected) formAccent().copy(alpha = 0.1f) else Color.Transparent)
+            .border(if (selected) 2.dp else 1.dp, if (selected) formAccent() else PartnerColors.divider, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(16.dp),
     ) {
-        Icon(icon, null, tint = content, modifier = Modifier.size(20.dp))
-        Text(label, color = content, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp))
+        Text(category.glyph, color = PartnerColors.textPrimary, fontSize = 22.sp)
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(category.label), color = PartnerColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(category.hint), color = PartnerColors.textSecondary, fontSize = 13.sp)
     }
 }
 

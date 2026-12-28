@@ -69,6 +69,7 @@ internal object PostDetails {
         "restaurant", "cafe", "bar" -> "FOOD_DRINKS"
         "hotel" -> "ACCOMMODATIONS"
         "tour" -> "ACTIVITIES"
+        "NATURE", "ATTRACTIONS", "HIDDEN_GEMS", "LOCAL_CULTURE" -> "PLACES"
         else -> saved
     }
 
@@ -83,7 +84,7 @@ internal object PostDetails {
 
     // Few fields up front; every other block is one tap away.
     private fun defaults(type: String?) = when (type) {
-        "ATTRACTIONS", "FOOD_DRINKS", "ACTIVITIES", "ACCOMMODATIONS" -> listOf(Block.Price)
+        "FOOD_DRINKS", "ACTIVITIES", "ACCOMMODATIONS", "LOCAL_PRODUCTS", "LOCAL_SERVICES" -> listOf(Block.Price)
         "EVENTS" -> listOf(Block.Schedule)
         else -> emptyList()
     }
@@ -102,7 +103,7 @@ internal object PostDetails {
     fun pinRequired(type: String?, values: Map<String, String>): Boolean = when {
         type == "EVENTS" && values["online"] == "1" -> false
         Block.Booking in active(type, values) -> true
-        else -> type != null && type != "LOCAL_CULTURE"
+        else -> type != null
     }
 
     /** Only the values of the blocks that are on. */
@@ -111,7 +112,7 @@ internal object PostDetails {
         val keys = on.flatMap { it.fields }.map { it.key }.toSet()
         val kept = values.filter { (k, v) -> k in keys && v.isNotBlank() }.toMutableMap()
         if (type == "EVENTS" && values["online"] == "1") kept["online"] = "1"
-        if ((type == "NATURE" || type == "HIDDEN_GEMS") && values["area"] == "1") kept["area"] = "1"
+        if (type == "PLACES" && values["area"] == "1") kept["area"] = "1"
         values["locationType"]?.let { kept["locationType"] = it }
         kept[BLOCKS] = on.joinToString(",") { it.key }
         if (Block.Booking in on) kept["bookable"] = "1"
