@@ -23,3 +23,10 @@ backend/client-assets/map/lib/
 # big offline basemap / terrain files you drop in (style.json, *.pmtiles ...) are served but not committed
 backend/client-assets/offline/*
 !backend/client-assets/offline/.gitkeep
+
+# tile converter build output and downloads
+tools/tilegen/target/
+tools/tilegen/data/
+tools/tilegen/dist/
+tools/tilegen/catalog.json
+tools/tilegen/urls.txt
