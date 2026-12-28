@@ -1,7 +1,8 @@
 name: Full build
 
-# Run from the Actions tab. Produces the Tokyo tile, the ARM64 backend bundle and the debug APK.
+# Runs on every push, or from the Actions tab. Produces the ARM64 backend bundle, the debug APK and the Tokyo tile.
 on:
+  push:
   workflow_dispatch:
 
 permissions:
@@ -13,6 +14,8 @@ jobs:
 
   backend:
     needs: tile
+    # Build the backend even if the tile download fails.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +33,7 @@ jobs:
       - name: Fetch map libraries
         run: bash backend/scripts/fetch-client-assets.sh
       - uses: actions/download-artifact@v4
+        if: needs.tile.result == 'success'
         with:
           name: tile-53394611
           path: tile
@@ -38,9 +42,12 @@ jobs:
           mkdir -p bundle/target/release
           cp backend/target/aarch64-unknown-linux-musl/release/backend-rust bundle/target/release/
           cp -r backend/client-assets bundle/
-          mkdir -p bundle/client-assets/map/tiles
-          cp tile/53394611.geojson bundle/client-assets/map/tiles/
-          cp tile/ATTRIBUTION.txt bundle/client-assets/map/tiles/
+          if [ -f tile/53394611.geojson ]; then
+            mkdir -p bundle/client-assets/map/tiles
+            cp tile/53394611.geojson tile/ATTRIBUTION.txt bundle/client-assets/map/tiles/
+          else
+            echo "::warning::Tokyo tile missing: backend bundled without it"
+          fi
           tar -czf athara-backend-arm64.tar.gz -C bundle .
       - uses: actions/upload-artifact@v4
         with:
