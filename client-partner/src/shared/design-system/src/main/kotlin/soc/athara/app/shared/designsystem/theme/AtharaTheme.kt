@@ -1,5 +1,8 @@
 package soc.athara.app.shared.designsystem.theme
 
+import soc.athara.app.shared.designsystem.AppDarkColors
+import soc.athara.app.shared.designsystem.ThemedSystemBars
+import soc.athara.app.shared.designsystem.isAppDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -27,5 +30,7 @@ private val AtharaColorScheme = lightColorScheme(
 
 @Composable
 fun AtharaTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = AtharaColorScheme, typography = AtharaTypography, content = content)
+    val dark = isAppDarkTheme()
+    ThemedSystemBars(dark)
+    MaterialTheme(colorScheme = if (dark) AppDarkColors else AtharaColorScheme, typography = AtharaTypography, content = content)
 }

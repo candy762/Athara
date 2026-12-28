@@ -1,5 +1,11 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.ThemeMode
+import soc.athara.app.shared.designsystem.ThemeSettings
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -48,6 +54,7 @@ internal fun PartnerSidebar(onItemClick: () -> Unit) {
             )
         }
         HorizontalDivider(color = PartnerColors.divider, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+        ThemePicker()
         SidebarItem(Icons.Outlined.Settings, R.string.partner_sidebar_settings, onItemClick)
         SidebarItem(Icons.AutoMirrored.Outlined.HelpOutline, R.string.partner_sidebar_help, onItemClick)
         SidebarItem(Icons.Outlined.Info, R.string.partner_sidebar_about, onItemClick)
@@ -63,4 +70,27 @@ private fun SidebarItem(icon: androidx.compose.ui.graphics.vector.ImageVector, l
         onClick = onClick,
         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
     )
+}
+
+@Composable
+private fun ThemePicker() {
+    val context = LocalContext.current
+    Text(
+        stringResource(R.string.partner_theme),
+        color = PartnerColors.textPrimary,
+        modifier = Modifier.padding(start = 28.dp, top = 8.dp),
+    )
+    Row(Modifier.padding(horizontal = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            ThemeMode.SYSTEM to R.string.partner_theme_system,
+            ThemeMode.LIGHT to R.string.partner_theme_light,
+            ThemeMode.DARK to R.string.partner_theme_dark,
+        ).forEach { (mode, label) ->
+            FilterChip(
+                selected = ThemeSettings.mode(context) == mode,
+                onClick = { ThemeSettings.set(context, mode) },
+                label = { Text(stringResource(label)) },
+            )
+        }
+    }
 }

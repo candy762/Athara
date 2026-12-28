@@ -1,5 +1,6 @@
 package soc.athara.app.modules.partner.map
 
+import soc.athara.app.shared.designsystem.isAppDarkTheme
 import soc.athara.app.modules.partner.R
 import android.Manifest
 import android.annotation.SuppressLint
@@ -544,14 +545,15 @@ internal fun MapScreen(post: PostMode? = null) {
         }
     }
 
-    // --- load the single 3D style (Liberty)
-    LaunchedEffect(map) {
+    // --- load the single 3D style (Liberty), reloaded when the theme changes
+    val dark = isAppDarkTheme()
+    LaunchedEffect(map, dark) {
         val m = map ?: return@LaunchedEffect
         m.setStyle(Style.Builder().fromUri(LIBERTY_STYLE)) { style ->
             ensureBuildings3D(style)
             keepExtrusionsVisible(style)
             solidBuildings(style)
-            MapPalette.apply(style) // slate / white / cyan / mint / off-white palette
+            MapPalette.apply(style, dark) // slate / white / cyan / mint / off-white palette
             ensureContactShadow(style)
             TokyoTile.addLayer(context, style) // PLATEAU buildings around Tokyo Station
             Indoor.addLayers(style)

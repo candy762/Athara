@@ -12,7 +12,9 @@ import soc.athara.app.core.identityapi.AccountType
 
 @Composable
 fun AppTheme(accountType: AccountType? = null, content: @Composable () -> Unit) {
-    val colorScheme = lightColorScheme(
+    val dark = isAppDarkTheme()
+    ThemedSystemBars(dark)
+    val colorScheme = if (dark) AppDarkColors else lightColorScheme(
         primary = colorResource(accountType?.accentColor ?: R.color.designsystem_primary),
         onPrimary = colorResource(R.color.designsystem_on_primary),
         background = colorResource(R.color.designsystem_background),

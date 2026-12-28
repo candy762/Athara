@@ -19,19 +19,22 @@ import org.maplibre.android.style.layers.SymbolLayer
  * Buildings keep their own style (solid light gray #D3D8DE, see MainActivity).
  */
 object MapPalette {
-    private val BACKGROUND = Color.parseColor("#F4F6F8")  // cool off-white
-    private val BLOCK = Color.parseColor("#ECEFF3")       // land blocks (residential, commercial, ...)
-    private val PARKING = Color.parseColor("#E3E7EC")
-    private val MINT = Color.parseColor("#CBE8D3")        // parks / vegetation
-    private val WATER = Color.parseColor("#B6EBF3")       // light cyan
-    private val WATERWAY = Color.parseColor("#8EDCE9")    // rivers / creeks (slightly deeper so thin lines read)
-    private val WATER_LABEL = Color.parseColor("#2F8FA6")
-    private val SLATE = Color.parseColor("#53708F")       // highways / arterials
-    private val SLATE_CASING = Color.parseColor("#3B5571")
-    private val LOCAL = Color.WHITE                       // secondary + local streets
-    private val LOCAL_CASING = Color.parseColor("#C9D1D9") // light gray border
-    private val PATH = Color.parseColor("#CDD4DB")
-    private val RAIL = Color.parseColor("#B9C5D1")
+    private var dark = false
+    private fun pick(light: String, night: String) = Color.parseColor(if (dark) night else light)
+
+    private val BACKGROUND get() = pick("#F4F6F8", "#0B1320")  // cool off-white
+    private val BLOCK get() = pick("#ECEFF3", "#111B2B")       // land blocks (residential, commercial, ...)
+    private val PARKING get() = pick("#E3E7EC", "#1B2638")
+    private val MINT get() = pick("#CBE8D3", "#12332F")        // parks / vegetation
+    private val WATER get() = pick("#B6EBF3", "#134E4A")       // light cyan
+    private val WATERWAY get() = pick("#8EDCE9", "#0F766E")    // rivers / creeks (slightly deeper so thin lines read)
+    private val WATER_LABEL get() = pick("#2F8FA6", "#5EEAD4")
+    private val SLATE get() = pick("#53708F", "#64748B")       // highways / arterials
+    private val SLATE_CASING get() = pick("#3B5571", "#1E293B")
+    private val LOCAL get() = pick("#FFFFFF", "#334155")                      // secondary + local streets
+    private val LOCAL_CASING get() = pick("#C9D1D9", "#0B1320") // light gray border
+    private val PATH get() = pick("#CDD4DB", "#475569")
+    private val RAIL get() = pick("#B9C5D1", "#475569")
 
     private fun has(k: String, vararg w: String) = w.any { k.contains(it) }
 
@@ -43,7 +46,8 @@ object MapPalette {
             Expression.color(if (casing) LOCAL_CASING else LOCAL),
         )
 
-    fun apply(style: Style) {
+    fun apply(style: Style, darkMode: Boolean) {
+        dark = darkMode
         val base = style.layers.filterIsInstance<org.maplibre.android.style.layers.FillExtrusionLayer>()
             .firstOrNull { it.id.contains("building") }?.sourceId ?: "openmaptiles"
         for (l in style.layers) {
@@ -86,7 +90,14 @@ object MapPalette {
                 is SymbolLayer -> {
                     if (l.sourceId == base && has((l.id + " " + l.sourceLayer).lowercase(), "water_name", "waterway"))
                         l.setProperties(textColor(WATER_LABEL))
+                    else if (dark && l.sourceId == base) l.setProperties(
+                        textColor(Color.parseColor("#F8FAFC")),
+                        org.maplibre.android.style.layers.PropertyFactory.textHaloColor(Color.parseColor("#0B1320")),
+                    )
                 }
+                is org.maplibre.android.style.layers.FillExtrusionLayer -> if (dark && l.sourceId == base) l.setProperties(
+                    org.maplibre.android.style.layers.PropertyFactory.fillExtrusionColor(Color.parseColor("#334155")),
+                )
                 else -> {}
             }
         }
