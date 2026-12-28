@@ -219,7 +219,7 @@ object Detail {
         latestZoom = zoom
         if (job?.isActive == true) { dirty = true; return }
         job = scope.launch {
-            do { dirty = false; runCatching { runOnce(map) } } while (dirty)
+            do { dirty = false; runCatching { runOnce(map) }.onFailure { android.util.Log.e("AtharaPins", "pin refresh failed", it) }.onFailure { android.util.Log.e("AthPins", "pin refresh failed", it) } } while (dirty)
         }
     }
 
@@ -266,7 +266,7 @@ object Detail {
         all.addAll(userPins)
         all.addAll(transitPins)
         if (zoom >= 18.0) all.addAll(osmPins.values) // entrances / parking points only when close
-        val key = "${all.size}:${all.sumOf { (it.key + it.name).hashCode().toLong() }}"
+        val key = "${all.size}:${all.sumOf { (it.key + it.name + it.lat + it.lon).hashCode().toLong() }}"
         if (pushedStyle !== style || key != pushedPinsKey) {
             val out = ArrayList<Feature>(all.size)
             for (p in all) out.add(Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also {
@@ -279,6 +279,11 @@ object Detail {
             })
             style.getSourceAs<GeoJsonSource>(PinSymbols.SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(out))
             pushedPinsKey = key
+            android.util.Log.d(
+                "AtharaPins",
+                "build 7: dropped=${userPins.size} pushed=${out.size} zoom=$zoom source=${style.getSource(PinSymbols.SOURCE) != null} " +
+                    "layer=${style.getLayer(PinSymbols.LAYER) != null} icon=${style.getImage("pin-drop") != null}",
+            )
         }
         pushedStyle = style
     }
