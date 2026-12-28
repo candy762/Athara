@@ -63,7 +63,6 @@ dependencies {
     implementation(libs.androidx.foundation)
     implementation(libs.haze)
     implementation(libs.maplibre.android.sdk)
-    implementation(libs.androidx.webkit)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.material.icons.extended)

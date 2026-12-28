@@ -51,6 +51,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import soc.athara.app.modules.partner.map.ui.theme.MapTheme
+import soc.athara.app.modules.partner.map.world.WorldRuntime
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
@@ -369,11 +370,14 @@ private fun loadCamera(ctx: Context): CameraPosition? {
 
 // ---------------------------------------------------------------- UI
 
+private const val STREET_ZOOM = 17.0
+
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("MissingPermission")
 @Composable
 internal fun MapScreen(post: PostMode? = null) {
     val context = LocalContext.current
+    val worldDeviceProfile = remember(context) { WorldRuntime.profile(context) }
     // read via LocalConfiguration (recomposes on change); rememberUpdatedState keeps the map click listener current
     val screenHeightDp by rememberUpdatedState(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -423,7 +427,6 @@ internal fun MapScreen(post: PostMode? = null) {
     val transitUi = remember { TransitUi() }                           // jeepney / tricycle terminal card + routes
     val cardPadPx = (270 * context.resources.displayMetrics.density).toInt() // camera bottom padding that clears the card
 
-    var showModels by remember { mutableStateOf(false) }
     var indoor by remember { mutableStateOf(false) }
     var level by remember { mutableIntStateOf(0) }
     var venue by remember { mutableStateOf<IndoorVenue?>(null) }
@@ -622,7 +625,12 @@ internal fun MapScreen(post: PostMode? = null) {
         if (raw.isEmpty()) return@LaunchedEffect
         val key = "$styleVersion:${raw.size}:${raw.sumOf { it.pts.size }}:${z >= 16.0}"
         if (key == lastInfraKey) return@LaunchedEffect // same data: don't reset the source (that caused flashing)
-        val fc = withContext(Dispatchers.Default) { Infra.generate(raw, z) }
+        val featureBudget = when (worldDeviceProfile.tier) {
+            soc.athara.app.modules.partner.map.world.WorldRenderTier.COMPATIBILITY -> 2_500
+            soc.athara.app.modules.partner.map.world.WorldRenderTier.STANDARD -> 7_000
+            soc.athara.app.modules.partner.map.world.WorldRenderTier.ENHANCED -> 14_000
+        }
+        val fc = withContext(Dispatchers.Default) { Infra.generate(raw, z, featureBudget) }
         style.getSourceAs<GeoJsonSource>(Infra.SOURCE)?.setGeoJson(fc)
         lastInfraKey = key
     }
@@ -1063,7 +1071,7 @@ internal fun MapScreen(post: PostMode? = null) {
                         flyTo(it.latitude, it.longitude)
                     }
                 },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 48.dp), // sits above the pin button
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 96.dp), // sits above the pin button
                 containerColor = androidx.compose.ui.graphics.Color.White,
                 contentColor = androidx.compose.ui.graphics.Color.Black,
             ) {
@@ -1094,7 +1102,7 @@ internal fun MapScreen(post: PostMode? = null) {
                         dropPinAtCurrentLocation()
                     }
                 },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 48.dp),
                 containerColor = if (fpActive) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White,
                 contentColor = if (fpActive) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black,
             ) {
@@ -1108,6 +1116,24 @@ internal fun MapScreen(post: PostMode? = null) {
                     )
                 }
             }
+
+            // ---- zoom button: below the pin button. Shows the whole-number zoom level; tap goes to street zoom.
+            var zoomLevel by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            androidx.compose.runtime.DisposableEffect(map) {
+                val m = map
+                val listener = org.maplibre.android.maps.MapLibreMap.OnCameraMoveListener {
+                    m?.let { zoomLevel = Math.round(it.cameraPosition.zoom).toInt() }
+                }
+                listener.onCameraMove() // initial value
+                m?.addOnCameraMoveListener(listener)
+                onDispose { m?.removeOnCameraMoveListener(listener) }
+            }
+            SmallFloatingActionButton(
+                onClick = { map?.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.zoomTo(STREET_ZOOM)) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom),
+                containerColor = androidx.compose.ui.graphics.Color.White,
+                contentColor = androidx.compose.ui.graphics.Color.Black,
+            ) { Text("$zoomLevel") }
         }
 
         // ---- "Dropped pin" sheet (right after the pin button dropped a pin)
@@ -1196,12 +1222,5 @@ internal fun MapScreen(post: PostMode? = null) {
             }
         }
 
-        // ---- glTF model map (WebView: MapLibre GL JS + three.js), drawn over everything
-        if (showModels && soc.athara.app.modules.partner.assets.RemoteConfig.bool("map3d", "enabled", true)) {
-            ModelMapScreen(hasLocation = hasLocation, onClose = {
-                loadCamera(context)?.let { map?.moveCamera(CameraUpdateFactory.newCameraPosition(it)) }
-                showModels = false
-            })
-        }
     }
 }

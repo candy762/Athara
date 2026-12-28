@@ -31,8 +31,6 @@ junit = "4.13.2"
 haze = "1.6.0"
 # Map for the post location step (mpa-62a map code). Needs MapLibre Native Android 13.x.
 maplibre = "13.6.1"
-# WebViewAssetLoader for the glTF model map page.
-webkit = "1.11.0"
 
 [libraries]
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
@@ -66,7 +64,6 @@ androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version
 junit = { module = "junit:junit", version.ref = "junit" }
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 maplibre-android-sdk = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
-androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
 google-googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 
