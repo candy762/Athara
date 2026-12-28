@@ -51,7 +51,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import soc.athara.app.modules.partner.map.ui.theme.MapTheme
-import soc.athara.app.modules.partner.map.world.WorldRuntime
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
@@ -96,6 +95,7 @@ private const val PINS_LAYER = "pins-layer" // 3D extruded pins
 private const val TILT_3D = 60.0
 private const val ZOOM_STREET = 17.0 // street-level view
 private const val ZOOM_MEDIUM = 15.5 // auto-locate: the place plus its surroundings
+private const val BUILDING_3D_MIN_ZOOM = 12.5f
 
 // ---------------------------------------------------------------- helpers
 
@@ -147,12 +147,13 @@ private fun ensureBuildings3D(style: Style) {
     if (style.getSource("openmaptiles") == null) return
     if (style.layers.any { it.id == "building-3d" || it.id == "buildings-3d" }) return
     val layer = FillExtrusionLayer("buildings-3d", "openmaptiles").withSourceLayer("building")
-    layer.minZoom = 14f
+    layer.minZoom = BUILDING_3D_MIN_ZOOM
     layer.setProperties(
-        fillExtrusionColor(AColor.rgb(205, 200, 195)),
+        fillExtrusionColor(AColor.parseColor("#C7D5E4")),
         fillExtrusionHeight(Expression.get("render_height")),
         fillExtrusionBase(Expression.get("render_min_height")),
-        fillExtrusionOpacity(0.85f),
+        fillExtrusionOpacity(1f),
+        fillExtrusionVerticalGradient(true),
     )
     style.addLayer(layer)
 }
@@ -161,7 +162,10 @@ private fun ensureBuildings3D(style: Style) {
 private fun keepExtrusionsVisible(style: Style) {
     style.layers.filterIsInstance<FillExtrusionLayer>()
         .filter { it.id.contains("building") }
-        .forEach { it.maxZoom = 24f }
+        .forEach {
+            it.minZoom = BUILDING_3D_MIN_ZOOM
+            it.maxZoom = 24f
+        }
 }
 
 /**
@@ -174,8 +178,8 @@ private fun solidBuildings(style: Style) {
         .forEach {
             it.maxZoom = 24f // the 2D footprint no longer fades away at the zoom where the 3D blocks start
             it.setProperties(
-                fillColor(AColor.parseColor("#D3D8DE")),
-                fillOutlineColor(AColor.parseColor("#D3D8DE")), // no light outline: a plain filled square
+                fillColor(AColor.parseColor("#C7D5E4")),
+                fillOutlineColor(AColor.parseColor("#AABBCD")),
                 fillOpacity(1f),
             )
         }
@@ -183,8 +187,9 @@ private fun solidBuildings(style: Style) {
         .filter { it.id.contains("building") }
         .forEach {
             it.setProperties(
-                fillExtrusionColor(AColor.parseColor("#D3D8DE")),
+                fillExtrusionColor(AColor.parseColor("#C7D5E4")),
                 fillExtrusionOpacity(1f),
+                fillExtrusionVerticalGradient(true),
             )
         }
 }
@@ -208,9 +213,9 @@ private fun ensureBuildingGround(style: Style) {
     if (style.getLayer(BUILDING_GROUND) != null) return
     val ext = style.layers.firstOrNull { it is FillExtrusionLayer && it.id.contains("building") } as? FillExtrusionLayer ?: return
     val fill = org.maplibre.android.style.layers.FillLayer(BUILDING_GROUND, "openmaptiles").withSourceLayer("building")
-    fill.minZoom = 14f // only where the 3D blocks are; the 2D layer above covers lower zooms
+    fill.minZoom = BUILDING_3D_MIN_ZOOM // keep the footprint underlay aligned with 3D building visibility
     fill.setProperties(
-        fillColor(AColor.parseColor("#B9C1C9")), // a bit darker than the roofs so it reads as shade, not as a hole
+        fillColor(AColor.parseColor("#AEBECD")), // darker footprint underlay anchors the stylized extrusion
         fillOpacity(1f),
         fillAntialias(false),
     )
@@ -248,9 +253,9 @@ private fun ensureContactShadow(style: Style) {
     )
 
     val passes = listOf(
-        AoPass(CONTACT_SHADOW, 0.24f, 12f, 5f, 22f),
-        AoPass(CONTACT_SHADOW_MID, 0.38f, 6f, 3f, 13f),
-        AoPass(CONTACT_SHADOW_CORE, 0.56f, 2f, 1.5f, 5.5f),
+        AoPass(CONTACT_SHADOW, 0.20f, 10f, 3f, 18f),
+        AoPass(CONTACT_SHADOW_MID, 0.34f, 5f, 2f, 10f),
+        AoPass(CONTACT_SHADOW_CORE, 0.48f, 1.5f, 1f, 4f),
     )
 
     passes.forEach { pass ->
@@ -266,6 +271,7 @@ private fun ensureContactShadow(style: Style) {
                 lineWidth(
                     Expression.interpolate(
                         Expression.linear(), Expression.zoom(),
+                        Expression.stop(12.5, pass.widthAt15 * 0.55f),
                         Expression.stop(15, pass.widthAt15),
                         Expression.stop(19, pass.widthAt19),
                     )
@@ -377,7 +383,6 @@ private const val STREET_ZOOM = 17.0
 @Composable
 internal fun MapScreen(post: PostMode? = null) {
     val context = LocalContext.current
-    val worldDeviceProfile = remember(context) { WorldRuntime.profile(context) }
     // read via LocalConfiguration (recomposes on change); rememberUpdatedState keeps the map click listener current
     val screenHeightDp by rememberUpdatedState(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -427,6 +432,7 @@ internal fun MapScreen(post: PostMode? = null) {
     val transitUi = remember { TransitUi() }                           // jeepney / tricycle terminal card + routes
     val cardPadPx = (270 * context.resources.displayMetrics.density).toInt() // camera bottom padding that clears the card
 
+    var showModels by remember { mutableStateOf(false) }
     var indoor by remember { mutableStateOf(false) }
     var level by remember { mutableIntStateOf(0) }
     var venue by remember { mutableStateOf<IndoorVenue?>(null) }
@@ -625,12 +631,7 @@ internal fun MapScreen(post: PostMode? = null) {
         if (raw.isEmpty()) return@LaunchedEffect
         val key = "$styleVersion:${raw.size}:${raw.sumOf { it.pts.size }}:${z >= 16.0}"
         if (key == lastInfraKey) return@LaunchedEffect // same data: don't reset the source (that caused flashing)
-        val featureBudget = when (worldDeviceProfile.tier) {
-            soc.athara.app.modules.partner.map.world.WorldRenderTier.COMPATIBILITY -> 2_500
-            soc.athara.app.modules.partner.map.world.WorldRenderTier.STANDARD -> 7_000
-            soc.athara.app.modules.partner.map.world.WorldRenderTier.ENHANCED -> 14_000
-        }
-        val fc = withContext(Dispatchers.Default) { Infra.generate(raw, z, featureBudget) }
+        val fc = withContext(Dispatchers.Default) { Infra.generate(raw, z) }
         style.getSourceAs<GeoJsonSource>(Infra.SOURCE)?.setGeoJson(fc)
         lastInfraKey = key
     }
@@ -1222,5 +1223,12 @@ internal fun MapScreen(post: PostMode? = null) {
             }
         }
 
+        // ---- glTF model map (WebView: MapLibre GL JS + three.js), drawn over everything
+        if (showModels && soc.athara.app.modules.partner.assets.RemoteConfig.bool("map3d", "enabled", true)) {
+            ModelMapScreen(hasLocation = hasLocation, onClose = {
+                loadCamera(context)?.let { map?.moveCamera(CameraUpdateFactory.newCameraPosition(it)) }
+                showModels = false
+            })
+        }
     }
 }

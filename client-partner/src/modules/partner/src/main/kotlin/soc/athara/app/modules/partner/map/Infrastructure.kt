@@ -43,7 +43,7 @@ import kotlin.math.tan
 object Infra {
     const val SOURCE = "infra-source"
     const val LAYER = "infra-3d"
-    const val MIN_ZOOM = 15.0
+    const val MIN_ZOOM = 14.0
 
     // ------------------------------------------------------------------ style
     fun addLayer(style: Style) {
