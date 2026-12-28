@@ -486,6 +486,7 @@ internal fun MapScreen(post: PostMode? = null) {
                 zoomKey = (zoom * 4).roundToInt()
                 infraTick++
                 saveCamera(context, m.cameraPosition)
+                TokyoTile.onCamera(m)
             }
             FpTouch.attach(mapView, m, fp) // drag vertices / midpoints / move-all handle while the footprint tool is active
             m.addOnMapClickListener { latLng ->
@@ -543,6 +544,7 @@ internal fun MapScreen(post: PostMode? = null) {
             solidBuildings(style)
             MapPalette.apply(style) // slate / white / cyan / mint / off-white palette
             ensureContactShadow(style)
+            TokyoTile.addLayer(context, style) // PLATEAU buildings around Tokyo Station
             Indoor.addLayers(style)
             Infra.addLayer(style) // real bridges / tunnels / stairs + curved props
             addPinsLayer(style)
@@ -550,6 +552,7 @@ internal fun MapScreen(post: PostMode? = null) {
             ensureBuildingGround(style) // gray underlay beneath the extrusions (hides roof glitches)
             Transit.addLayers(style) // shaded terminal lots + route lines / tricycle zones
             FpLayers.addLayers(style) // building polygons: saved shapes, 3D blocks, edit outline + handles
+            TokyoTile.onCamera(m)
             styleVersion++
         }
     }

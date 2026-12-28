@@ -5,6 +5,7 @@ on:
     paths: ['tools/tilegen/**', '.github/workflows/tilegen.yml']
   pull_request:
     paths: ['tools/tilegen/**', '.github/workflows/tilegen.yml']
+  workflow_call:
   workflow_dispatch:
     inputs:
       mesh:

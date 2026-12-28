@@ -75,6 +75,7 @@ object Indoor {
         style.layers
             .filter { (it is FillExtrusionLayer && it.id.contains("building")) || it.id == "building-contact-shadow" || it.id == Infra.LAYER }
             .forEach { it.setProperties(visibility(if (enabled) Property.NONE else Property.VISIBLE)) }
+        TokyoTile.setIndoor(style, enabled)
     }
 
     /** Demo venue: 30 x 20 m, 3 floors, perimeter + a divider wall with a door, and some models. */

@@ -30,3 +30,6 @@ tools/tilegen/data/
 tools/tilegen/dist/
 tools/tilegen/catalog.json
 tools/tilegen/urls.txt
+
+# Tokyo tile installed from the full-build bundle
+backend/client-assets/map/tiles/

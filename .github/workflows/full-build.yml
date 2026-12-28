@@ -1,0 +1,70 @@
+name: Full build
+
+# Run from the Actions tab. Produces the Tokyo tile, the ARM64 backend bundle and the debug APK.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tile:
+    uses: ./.github/workflows/tilegen.yml
+
+  backend:
+    needs: tile
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      # Static binary: does not depend on the glibc version inside proot.
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build backend
+        working-directory: backend
+        run: cargo build --release --target aarch64-unknown-linux-musl
+      - name: Fetch map libraries
+        run: bash backend/scripts/fetch-client-assets.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: tile-53394611
+          path: tile
+      - name: Bundle
+        run: |
+          mkdir -p bundle/target/release
+          cp backend/target/aarch64-unknown-linux-musl/release/backend-rust bundle/target/release/
+          cp -r backend/client-assets bundle/
+          mkdir -p bundle/client-assets/map/tiles
+          cp tile/53394611.geojson bundle/client-assets/map/tiles/
+          cp tile/ATTRIBUTION.txt bundle/client-assets/map/tiles/
+          tar -czf athara-backend-arm64.tar.gz -C bundle .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-arm64
+          path: athara-backend-arm64.tar.gz
+          if-no-files-found: error
+
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1' # used only if the repo has no wrapper
+      - name: Assemble debug APK
+        working-directory: client-partner
+        run: |
+          if [ -f gradlew ]; then bash gradlew assembleDebug; else gradle assembleDebug; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-partner-debug
+          path: client-partner/src/app/application/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
