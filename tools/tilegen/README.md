@@ -2,8 +2,8 @@
 
 PLATEAU CityGML buildings to GeoJSON (Tokyo Station tile, mesh 53394611).
 
-CI (`.github/workflows/tilegen.yml`) tests, builds, downloads the tile and uploads
-`tile-<mesh>` (GeoJSON + attribution). Run it from the Actions tab to choose another mesh.
+CI (`.github/workflows/ci_full-build.yml`) tests, builds, downloads the tile and uploads
+`tile-<mesh>` (GeoJSON + attribution).
 
 Local: `cargo run --release -- out.geojson data/*.gml`
 
