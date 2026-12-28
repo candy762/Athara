@@ -1,5 +1,9 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
 import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.Brush
@@ -459,18 +463,35 @@ internal fun PostForm(
                         }
                     }
 
-                    CollapsibleSection(
-                        title = stringResource(R.string.partner_showcase_card_cta_title),
-                        subtitle = stringResource(R.string.partner_showcase_card_cta_desc),
+                    ExpandRow(
+                        R.string.partner_showcase_card_cta_title, value = null,
+                        open = ctaOpen, onToggle = { ctaOpen = !ctaOpen },
                         icon = {
                             Image(
                                 painterResource(R.drawable.partner_ic_cta_megaphone), null,
-                                colorFilter = ColorFilter.tint(PartnerColors.accent), modifier = Modifier.size(28.dp),
+                                modifier = Modifier.padding(end = 12.dp).size(24.dp)
+                                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                                    .drawWithContent {
+                                        drawContent()
+                                        // lime holds to the middle so the navy end stays visible on dark
+                                        val hold = if (AppPalette.dark) 0.5f else 0f
+                                        drawRect(
+                                            Brush.linearGradient(
+                                                0f to AppPalette.Lime, hold to AppPalette.Lime, 1f to AppPalette.OnLime,
+                                                start = Offset.Zero, end = Offset(size.width, size.height),
+                                            ),
+                                            blendMode = BlendMode.SrcIn,
+                                        )
+                                    },
                             )
                         },
-                        open = ctaOpen, onToggle = { ctaOpen = !ctaOpen },
                     ) {
+                        Text(
+                            stringResource(R.string.partner_showcase_card_cta_desc), color = PartnerColors.textSecondary,
+                            fontSize = 14.sp, modifier = Modifier.padding(bottom = 12.dp),
+                        )
                         CtaEditor(cta)
+                        Spacer(Modifier.height(16.dp))
                     }
 
                         }
@@ -513,29 +534,6 @@ internal fun PostForm(
 }
 
 
-@Composable
-private fun CollapsibleSection(
-    title: String, subtitle: String, icon: @Composable () -> Unit,
-    open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit,
-) {
-    val rotation by animateFloatAsState(if (open) 180f else 0f, label = "sectionChevron")
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp).flat(20.dp, selected = open).animateContentSize()) {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onToggle).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            icon()
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(title, color = PartnerColors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                Text(subtitle, color = PartnerColors.textSecondary, fontSize = 14.sp, lineHeight = 19.sp)
-            }
-            Icon(Icons.Outlined.KeyboardArrowDown, null, tint = PartnerColors.textPrimary, modifier = Modifier.rotate(rotation))
-        }
-        AnimatedVisibility(open) { Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { content() } }
-    }
-}
-
-
 /** Title and description typed straight on the photo, over a fade that keeps them readable. */
 @Composable
 private fun CoverText(
@@ -572,12 +570,13 @@ private fun CoverField(value: String, onChange: (String) -> Unit, hint: Int, sty
 
 /** A row showing its current value; its choices open underneath it. */
 @Composable
-private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () -> Unit, icon: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().animateContentSize()) {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            icon?.invoke()
             Text(stringResource(label), color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
             if (value == null) Spacer(Modifier.weight(1f)) else Text(
                 value, color = PartnerColors.textSecondary, fontSize = 14.sp, maxLines = 1,

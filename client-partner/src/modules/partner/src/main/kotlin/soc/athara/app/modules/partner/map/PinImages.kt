@@ -22,13 +22,22 @@ import org.maplibre.geojson.FeatureCollection
 object PinCats {
     /** Default pin colour (royal blue: light cyan -> royal gradient). Used for "other" and as the fallback. */
     const val DEFAULT = "#2563EB"
+    /** Was red: dropped pins, health places and emergency entrances. Drawn with a navy symbol. */
+    const val LIME = "#BFFF3A"
+
+    /** Colour for a pin's name on the map. Lime text is unreadable on the light map, so it darkens there. */
+    fun labelColor(cat: String): String {
+        val hex = COLOR[cat] ?: DEFAULT
+        return if (hex == LIME && !soc.athara.app.shared.designsystem.AppPalette.dark) "#3F6212" else hex
+    }
+
     val COLOR = linkedMapOf(
         "lodging" to "#E91E8C", "food" to "#F57C00", "bar" to "#D81B60", "shop" to "#5C6BC0",
-        "parking" to "#1E88E5", "park" to "#43A047", "health" to "#E53935", "transit" to "#00897B",
+        "parking" to "#1E88E5", "park" to "#43A047", "health" to LIME, "transit" to "#00897B",
         "school" to "#FB8C00", "civic" to "#546E7A", "other" to DEFAULT,
-        "entrance_main" to "#2F9E44", "entrance_service" to "#F59F00", "entrance_emergency" to "#E03131",
+        "entrance_main" to "#2F9E44", "entrance_service" to "#F59F00", "entrance_emergency" to LIME,
         "entrance_exit" to "#868E96", "entrance_yes" to "#1971C2", "entrance_parking" to "#364FC7",
-        "drop" to "#E53935",
+        "drop" to LIME,
         // Philippine public-transport terminals (colours match the lot shading, see Transit.Type)
         "jeepney" to "#F59F00", "tricycle" to "#12B886", "uv" to "#7950F2", "terminal" to "#E64980",
     )
@@ -70,6 +79,9 @@ object PinImages {
     private fun tones(color: Int): Tones =
         if (color == Color.parseColor(PinCats.DEFAULT))
             Tones(0xFF7DE8FF.toInt(), 0xFF2F8CFF.toInt(), 0xFF1B3FD0.toInt(), 0xFF1D4ED8.toInt()) // light cyan -> royal blue
+        else if (color == Color.parseColor(PinCats.LIME))
+            Tones(ColorUtils.blendARGB(color, Color.WHITE, 0.45f), color,
+                ColorUtils.blendARGB(color, Color.BLACK, 0.32f), 0xFF101828.toInt())
         else Tones(
             ColorUtils.blendARGB(color, Color.WHITE, 0.45f), color,
             ColorUtils.blendARGB(color, Color.BLACK, 0.32f), ColorUtils.blendARGB(color, Color.BLACK, 0.15f))
@@ -329,7 +341,7 @@ object PoiPins {
 
     fun restyle(style: Style) {
         val image = PoiFilter.pinImage(byClass { "pin-$it" })
-        val color = Expression.toColor(byClass { PinCats.COLOR[it] ?: PinCats.DEFAULT })
+        val color = Expression.toColor(byClass { PinCats.labelColor(it) })
         for (l in layers(style)) l.setProperties(
             iconImage(image),
             iconAnchor(Property.ICON_ANCHOR_BOTTOM), // the tip sits on the place; the name stays just below it

@@ -3,6 +3,18 @@ package soc.athara.app.modules.partner.map
 import soc.athara.app.shared.designsystem.themed
 import soc.athara.app.shared.designsystem.AppPalette
 import soc.athara.app.modules.partner.R
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.semantics.Role
+import soc.athara.app.modules.partner.home.components.PartnerColors
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -19,10 +31,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private val Teal: Color get() = themed(Color(0xFF00897B), AppPalette.Lime)          // Material Teal 600
-private val TealTint: Color get() = themed(Color(0xFFE0F2F1), AppPalette.LimeContainer)      // Teal 50: the toned-down "Pin only" pill
-private val TealDeep: Color get() = themed(Color(0xFF00695C), AppPalette.Lime)      // Teal 800
 
 private val IconLocationOn = fpIcon(
     "location_on",
@@ -61,31 +69,43 @@ fun DropPinSheet(
                 IconButton(onClose, Modifier.size(40.dp)) { Icon(Icons.Default.Close, contentDescription = "Close (pin is saved)") }
             }
 
-            // two compact pills, side by side, equal width
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onFootprints,
-                    Modifier.weight(1f).height(40.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = themed(Color.White, AppPalette.OnLime)),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                ) {
-                    Icon(painterResource(R.drawable.ic_map_pins_solid), contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Create building footprints", fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2)
-                }
-                Button(
-                    onPinOnly,
-                    Modifier.weight(1f).height(40.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = TealTint, contentColor = TealDeep),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                ) {
-                    Icon(IconLocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Pin only", fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1)
-                }
+            // two cards in the Category style: the tapped one fills lime briefly, then acts
+            var picked by remember { mutableStateOf<Int?>(null) }
+            LaunchedEffect(picked) {
+                val choice = picked ?: return@LaunchedEffect
+                delay(180)
+                if (choice == 0) onFootprints() else onPinOnly()
+                picked = null
+            }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PinCard(
+                    painterResource(R.drawable.ic_map_pins_solid), "Create building footprints", "Outline the building here",
+                    selected = picked == 0, onClick = { if (picked == null) picked = 0 }, Modifier.weight(1f).fillMaxHeight(),
+                )
+                PinCard(
+                    rememberVectorPainter(IconLocationOn), "Pin only", "Just keep the dropped pin",
+                    selected = picked == 1, onClick = { if (picked == null) picked = 1 }, Modifier.weight(1f).fillMaxHeight(),
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun PinCard(icon: Painter, title: String, hint: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    val ink = if (selected) AppPalette.OnLime else PartnerColors.textPrimary
+    Column(
+        modifier.clip(shape)
+            .background(if (selected) AppPalette.Lime else Color.Transparent)
+            .border(1.dp, if (selected) AppPalette.Lime else PartnerColors.divider, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(16.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(4.dp))
+        Text(hint, color = if (selected) AppPalette.OnLime else PartnerColors.textSecondary, fontSize = 13.sp)
     }
 }

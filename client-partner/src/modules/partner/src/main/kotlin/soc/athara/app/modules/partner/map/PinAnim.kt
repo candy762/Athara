@@ -67,7 +67,7 @@ object PinAnim {
             it.addStringProperty("cat", cat)
             icon?.let { i -> it.addStringProperty("icon", i) }
             it.addStringProperty("name", name)
-            it.addStringProperty("color", PinCats.COLOR[cat] ?: PinCats.DEFAULT)
+            it.addStringProperty("color", PinCats.labelColor(cat))
             it.addNumberProperty("sc", 1f)
             if (id != null) it.addStringProperty("poiid", id) else it.addStringProperty("poiname", name)
         }

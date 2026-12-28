@@ -580,7 +580,7 @@ object FpTouch {
      * drags that handle; any other touch falls through to the map (pan / zoom / tilt / tap).
      */
     @SuppressLint("ClickableViewAccessibility")
-    fun attach(view: MapView, m: MapLibreMap, ed: FootprintEditor) {
+    fun attach(view: MapView, m: MapLibreMap, ed: FootprintEditor, pinDrag: PinDragState) {
         val density = view.resources.displayMetrics.density
         val hitR = 24f * density
         val slop = 6f * density
@@ -603,7 +603,7 @@ object FpTouch {
         }
 
         view.setOnTouchListener { v, e ->
-            if (ed.mode == FpMode.Off) return@setOnTouchListener false
+            if (ed.mode == FpMode.Off) return@setOnTouchListener pinDrag.touch(v, e)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     kind = ""; moved = false

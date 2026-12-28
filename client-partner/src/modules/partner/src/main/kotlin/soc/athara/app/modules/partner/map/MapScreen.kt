@@ -321,7 +321,7 @@ private fun List<Pin>.toCollection(zoom: Double): FeatureCollection {
     return FeatureCollection.fromFeatures(flatMap {
         listOf(
             part(it, half = 2.0, base = 0.0, top = 30.5, color = "#424242"),   // pole (pokes into the head: no coplanar faces)
-            part(it, half = 8.0, base = 30.0, top = 55.0, color = "#E53935"),  // head
+            part(it, half = 8.0, base = 30.0, top = 55.0, color = "#BFFF3A"),  // head
         )
     })
 }
@@ -422,6 +422,7 @@ internal fun MapScreen(post: PostMode? = null) {
     var selected by remember { mutableStateOf<Pin?>(null) }          // a dropped pin whose sheet is open
     val fp = remember { FootprintEditor(FpStore.load(context)) }     // building-polygon ("pin footprint") tool
     var dropPin by remember { mutableStateOf<Pin?>(null) }           // pin just dropped by the pin button: its "Dropped pin" sheet is open
+    val pinDrag = remember { PinDragState() }
     var fpPinId by remember { mutableStateOf<Long?>(null) }          // pin that started the footprint tool: moves to the new footprint's centre when saved
     var fpIdsBefore by remember { mutableStateOf<Set<Any>>(emptySet()) }
     var gettingFix by remember { mutableStateOf(false) }             // waiting for an accurate GPS fix before dropping the pin
@@ -500,7 +501,7 @@ internal fun MapScreen(post: PostMode? = null) {
                 saveCamera(context, m.cameraPosition)
                 TokyoTile.onCamera(m)
             }
-            FpTouch.attach(mapView, m, fp) // drag vertices / midpoints / move-all handle while the footprint tool is active
+            FpTouch.attach(mapView, m, fp, pinDrag) // drag vertices / midpoints / move-all handle while the footprint tool is active
             m.addOnMapClickListener { latLng ->
                 if (fp.mode != FpMode.Off) { FpTap.onMapTap(context, m, fp, latLng); return@addOnMapClickListener true }
                 val pt = m.projection.toScreenLocation(latLng)
@@ -540,7 +541,38 @@ internal fun MapScreen(post: PostMode? = null) {
                 when (fp.mode) {
                     FpMode.Draw -> fp.addVertex(Pt(latLng.latitude, latLng.longitude)) // long-press: a point even on top of a building
                     FpMode.Edit -> {}
-                    FpMode.Off -> addPin("Dropped pin", latLng.latitude, latLng.longitude)
+                    FpMode.Off -> {
+                        // long-press on a dropped pin picks it up; anywhere else drops a new one
+                        val at = m.projection.toScreenLocation(latLng)
+                        val r = 8f * context.resources.displayMetrics.density
+                        val hitId = m.style?.let { st ->
+                            m.queryRenderedFeatures(android.graphics.RectF(at.x - r, at.y - r, at.x + r, at.y + r), *PinAnim.tapLayers(st))
+                                .mapNotNull { PinAnim.normalize(it)?.getStringProperty("pid") }
+                                .firstOrNull { it.startsWith("drop:") }?.removePrefix("drop:")?.toLongOrNull()
+                        }
+                        val held = pins.firstOrNull { it.id == hitId }
+                        if (held == null) {
+                            addPin("Dropped pin", latLng.latitude, latLng.longitude)
+                        } else {
+                            selected = null; place = null; pinDrag.undo = null
+                            PinAnim.onTap(scope, m, null)
+                            val tip = m.projection.toScreenLocation(LatLng(held.lat, held.lon))
+                            pinDrag.start(
+                                mapView, held,
+                                androidx.compose.ui.geometry.Offset(tip.x, tip.y),
+                                androidx.compose.ui.geometry.Offset(at.x, at.y),
+                            ) { end ->
+                                val to = m.projection.fromScreenLocation(android.graphics.PointF(end.x, end.y))
+                                val i = pins.indexOfFirst { it.id == held.id }
+                                if (i >= 0) {
+                                    pins[i] = pins[i].copy(lat = to.latitude, lon = to.longitude)
+                                    pinDrag.moved.add(held.id)
+                                    pinDrag.undo = held
+                                    if (dropPin?.id == held.id) dropPin = pins[i]
+                                }
+                            }
+                        }
+                    }
                 }
                 true
             }
@@ -609,10 +641,10 @@ internal fun MapScreen(post: PostMode? = null) {
     BackHandler(enabled = fp.mode != FpMode.Off) { if (fp.isDirty) fp.confirmDiscard = true else fp.discard() }
 
     // --- push pins into the style whenever they (or the style) change
-    LaunchedEffect(styleVersion, pins.toList(), zoomKey) {
+    LaunchedEffect(styleVersion, pins.toList(), zoomKey, pinDrag.pin) {
         val m = map ?: return@LaunchedEffect
         if (styleVersion == 0) return@LaunchedEffect
-        Detail.setUserPins(pins.toList()) // dropped pins use the same 3D pin as POIs
+        Detail.setUserPins(pins.filter { it.id != pinDrag.pin?.id }) // dropped pins use the same 3D pin as POIs
         Detail.request(scope, m, m.cameraPosition.zoom)
     }
 
@@ -744,6 +776,7 @@ internal fun MapScreen(post: PostMode? = null) {
             override fun onSuccess(result: LocationEngineResult?) {
                 val l = result?.lastLocation ?: return
                 if (!l.hasAccuracy() || l.accuracy >= acc) return
+                if (id in pinDrag.moved || pinDrag.pin?.id == id) { stop(); return }
                 acc = l.accuracy
                 val i = pins.indexOfFirst { it.id == id }
                 if (i >= 0) {
@@ -1141,8 +1174,21 @@ internal fun MapScreen(post: PostMode? = null) {
             ) { Text("$zoomLevel") }
         }
 
-        // ---- "Dropped pin" sheet (right after the pin button dropped a pin)
-        if (dropPin != null && fp.mode == FpMode.Off) {
+        DraggedPin(pinDrag)
+        if (fp.mode == FpMode.Off && pinDrag.pin == null) {
+            val above = if (dropPin != null) with(androidx.compose.ui.platform.LocalDensity.current) { dropBarPx.toDp() } + 24.dp else 24.dp
+            PinMovedBar(
+                pinDrag,
+                onUndo = { before ->
+                    val i = pins.indexOfFirst { it.id == before.id }
+                    if (i >= 0) { pins[i] = before; if (dropPin?.id == before.id) dropPin = before }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = above),
+            )
+        }
+
+        // ---- "Dropped pin" sheet (right after the pin button dropped a pin); hidden while a pin is held
+        if (dropPin != null && fp.mode == FpMode.Off && pinDrag.pin == null) {
             BackHandler { dropPin = null }
             DropPinSheet(
                 onClose = { dropPin = null },

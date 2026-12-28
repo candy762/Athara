@@ -130,7 +130,7 @@ fun PlaceSheet(
     onRemove: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val tint = Color(AColor.parseColor(PinCats.COLOR[info.cat] ?: PinCats.DEFAULT))
+    val tint = Color(AColor.parseColor(PinCats.labelColor(info.cat)))
     val ink = themed(Color(0xFF1B2430), AppPalette.Text)
     val sheetH = PlaceSheetSpec.heightDp(LocalConfiguration.current.screenHeightDp).dp
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
