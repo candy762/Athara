@@ -1,5 +1,7 @@
 package soc.athara.app.shared.authentication.ui
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -65,19 +67,19 @@ internal fun SocialSignUpSection(
     actions: SocialActions,
 ) {
     val google = rememberGoogleSignIn(actions)
-    val muted = colorResource(R.color.authentication_muted)
+    val muted = themed(colorResource(R.color.authentication_muted), AppPalette.Muted)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            HorizontalDivider(Modifier.weight(1f), color = colorResource(R.color.authentication_field_border))
+            HorizontalDivider(Modifier.weight(1f), color = themed(colorResource(R.color.authentication_field_border), AppPalette.Outline))
             Text(
                 text = stringResource(R.string.authentication_or_continue_with),
                 style = MaterialTheme.typography.bodyMedium,
                 color = muted,
             )
-            HorizontalDivider(Modifier.weight(1f), color = colorResource(R.color.authentication_field_border))
+            HorizontalDivider(Modifier.weight(1f), color = themed(colorResource(R.color.authentication_field_border), AppPalette.Outline))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SocialSignUpButton(
@@ -117,7 +119,7 @@ private fun SocialSignUpButton(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = themed(Color.White, AppPalette.Card),
         shadowElevation = 3.dp,
         modifier = modifier.height(ButtonHeight),
     ) {
@@ -127,7 +129,7 @@ private fun SocialSignUpButton(
             modifier = Modifier.fillMaxWidth().height(ButtonHeight),
         ) {
             
-            Icon(painterResource(icon), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(22.dp))
+            Icon(painterResource(icon), contentDescription = null, tint = if (icon == R.drawable.authentication_ic_apple) themed(Color.Unspecified, AppPalette.Text) else Color.Unspecified, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
             Text(
                 text = stringResource(label),

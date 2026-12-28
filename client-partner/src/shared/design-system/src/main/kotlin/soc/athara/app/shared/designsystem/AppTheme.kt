@@ -1,6 +1,8 @@
 package soc.athara.app.shared.designsystem
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.colorResource
@@ -22,5 +24,10 @@ fun AppTheme(accountType: AccountType? = null, content: @Composable () -> Unit) 
         surface = colorResource(R.color.designsystem_background),
         onSurface = colorResource(R.color.designsystem_on_background),
     )
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    MaterialTheme(colorScheme = colorScheme) {
+        CompositionLocalProvider(
+            LocalContentColor provides if (dark) MaterialTheme.colorScheme.onBackground else LocalContentColor.current,
+            content = content,
+        )
+    }
 }

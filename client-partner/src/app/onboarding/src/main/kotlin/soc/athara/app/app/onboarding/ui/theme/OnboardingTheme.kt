@@ -4,6 +4,8 @@ import soc.athara.app.shared.designsystem.AppDarkColors
 import soc.athara.app.shared.designsystem.ThemedSystemBars
 import soc.athara.app.shared.designsystem.isAppDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.colorResource
@@ -25,5 +27,10 @@ fun OnboardingTheme(content: @Composable () -> Unit) {
         surface = colorResource(R.color.onboarding_background),
         onSurface = colorResource(R.color.onboarding_on_background),
     )
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    MaterialTheme(colorScheme = colorScheme) {
+        CompositionLocalProvider(
+            LocalContentColor provides if (dark) MaterialTheme.colorScheme.onBackground else LocalContentColor.current,
+            content = content,
+        )
+    }
 }

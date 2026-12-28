@@ -1,5 +1,7 @@
 package soc.athara.app.shared.authentication.ui
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,13 +69,13 @@ internal fun IdentifierInput(
     pill: Boolean = false,
 ) {
     var picking by remember { mutableStateOf(false) }
-    val container = colorResource(R.color.authentication_field_background)
+    val container = themed(colorResource(R.color.authentication_field_background), AppPalette.Card)
     val colors = if (pill) OutlinedTextFieldDefaults.colors(
         focusedContainerColor = container,
         unfocusedContainerColor = container,
         errorContainerColor = container,
         focusedBorderColor = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor = colorResource(R.color.authentication_field_border),
+        unfocusedBorderColor = themed(colorResource(R.color.authentication_field_border), AppPalette.Outline),
     ) else OutlinedTextFieldDefaults.colors()
     val shape = if (pill) CircleShape else OutlinedTextFieldDefaults.shape
     val error = state.identifierError
@@ -130,8 +132,8 @@ internal fun LoginIdInput(
     imeAction: ImeAction,
     pill: Boolean = false,
 ) {
-    val container = colorResource(R.color.authentication_field_background)
-    val muted = colorResource(R.color.authentication_muted)
+    val container = themed(colorResource(R.color.authentication_field_background), AppPalette.Card)
+    val muted = themed(colorResource(R.color.authentication_muted), AppPalette.Muted)
     CompactTextField(
         value = value,
         onValueChange = onChange,
@@ -148,7 +150,7 @@ internal fun LoginIdInput(
             unfocusedContainerColor = container,
             errorContainerColor = container,
             focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = colorResource(R.color.authentication_field_border),
+            unfocusedBorderColor = themed(colorResource(R.color.authentication_field_border), AppPalette.Outline),
             focusedLeadingIconColor = muted,
             unfocusedLeadingIconColor = muted,
             focusedPlaceholderColor = muted,
@@ -280,7 +282,7 @@ private fun SectionLabel(text: Int) {
     Text(
         stringResource(text),
         style = MaterialTheme.typography.labelLarge,
-        color = colorResource(R.color.authentication_muted),
+        color = themed(colorResource(R.color.authentication_muted), AppPalette.Muted),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
     )
 }
@@ -297,11 +299,11 @@ private fun CountryRow(country: Country, isSelected: Boolean, onSelect: (Country
         Text(country.flag, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.width(12.dp))
         Text(country.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Text(country.dialLabel, style = MaterialTheme.typography.bodyMedium, color = colorResource(R.color.authentication_muted))
+        Text(country.dialLabel, style = MaterialTheme.typography.bodyMedium, color = themed(colorResource(R.color.authentication_muted), AppPalette.Muted))
         if (isSelected) {
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
     }
-    HorizontalDivider(color = colorResource(R.color.authentication_field_border).copy(alpha = 0.4f))
+    HorizontalDivider(color = themed(colorResource(R.color.authentication_field_border), AppPalette.Outline).copy(alpha = 0.4f))
 }

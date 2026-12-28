@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -91,8 +93,8 @@ import soc.athara.app.modules.partner.R
 import soc.athara.app.shared.designsystem.stableNavigationBarsPadding
 import soc.athara.app.shared.designsystem.stableStatusBarsPadding
 
-private val PanelColor = Color(0xFFF5F5F5)
-private val PanelInk = Color(0xFF1B1B1B)
+private val PanelColor: Color get() = themed(Color(0xFFF5F5F5), AppPalette.Card)
+private val PanelInk: Color get() = themed(Color(0xFF1B1B1B), AppPalette.Text)
 private val PanelCorner = 28.dp
 private val PanelGap = 16.dp
 private const val TitleLimit = 80
@@ -106,8 +108,8 @@ private const val MaxCardPhotos = 7
 private const val MaxNewPhotos = 50
 private val DotSize = 10.dp
 private val SideDotSize = 6.dp
-private val DotOn = Color.Black
-private val DotOff = Color(0xFFC4C7C9)
+private val DotOn: Color get() = themed(Color.Black, AppPalette.Lime)
+private val DotOff: Color get() = themed(Color(0xFFC4C7C9), AppPalette.Outline)
 
 internal class NewShowcaseCardDraft(
     /** Optional name; blank = none. */
@@ -278,7 +280,7 @@ internal fun AddShowcaseScreen(
             if (bitmap != null) {
                 Image(bitmap, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
             } else {
-                Box(Modifier.fillMaxSize().background(Color(0xFF3A3F42)), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(themed(Color(0xFF3A3F42), AppPalette.Raised)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.AddPhotoAlternate, null, tint = Color.White.copy(alpha = 0.35f), modifier = Modifier.size(64.dp))
                 }
             }
@@ -460,7 +462,7 @@ private fun PriceEditor(price: Double, onPrice: (Double) -> Unit, label: String,
                 )
             }
             Row(
-                Modifier.padding(start = 12.dp).clip(CircleShape).background(Color(0xFFE6E6E6)),
+                Modifier.padding(start = 12.dp).clip(CircleShape).background(themed(Color(0xFFE6E6E6), AppPalette.Raised)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { onPrice((price - PriceStepAmount).coerceAtLeast(0.0)) }, enabled = price > 0.0, modifier = Modifier.size(36.dp)) {
@@ -500,7 +502,7 @@ private fun ExitDialog(onSave: () -> Unit, onDiscard: () -> Unit, onCancel: () -
                 stringResource(R.string.partner_new_showcase_card_exit_message), color = PanelInk.copy(alpha = 0.55f), fontSize = 15.sp,
                 lineHeight = 21.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 6.dp),
             )
-            ExitOption(stringResource(R.string.partner_new_showcase_card_save_exit), PanelInk, Color.White, null, onSave)
+            ExitOption(stringResource(R.string.partner_new_showcase_card_save_exit), PanelInk, themed(Color.White, AppPalette.Base), null, onSave)
             ExitOption(stringResource(R.string.partner_new_showcase_card_discard), Color.Transparent, Color(0xFFD32F2F), Color(0xFFD32F2F), onDiscard)
             ExitOption(stringResource(R.string.partner_new_showcase_card_cancel), Color.Transparent, PanelInk, Color(0xFFD3D9DA), onCancel)
         }

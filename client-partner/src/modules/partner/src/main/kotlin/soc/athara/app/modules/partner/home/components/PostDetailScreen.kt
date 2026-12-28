@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import soc.athara.app.modules.partner.assets.RemoteFonts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -120,8 +122,8 @@ internal fun PostDetailScreen(showcaseCard: ShowcaseCard, onBack: () -> Unit, mo
     val bitmap = remember(showcaseCard.imagePath) {
         showcaseCard.imagePath?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() }
     }
-    val panelColor = Color(0xFFF7F7F7)
-    val ink = Color(0xFF1B1B1B)
+    val panelColor = themed(Color(0xFFF7F7F7), AppPalette.Base)
+    val ink = themed(Color(0xFF1B1B1B), AppPalette.Text)
     val corner = RoundedCornerShape(topStart = DetailCorner, topEnd = DetailCorner)
     val shadowColor = Color.Black.copy(alpha = 0.35f)
     
@@ -167,7 +169,7 @@ internal fun PostDetailScreen(showcaseCard: ShowcaseCard, onBack: () -> Unit, mo
                                 alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize(),
                             )
                         } else {
-                            Box(Modifier.fillMaxSize().background(Color(0xFF3A3F42)))
+                            Box(Modifier.fillMaxSize().background(themed(Color(0xFF3A3F42), AppPalette.Raised)))
                         }
                     }
                 }

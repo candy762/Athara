@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -209,12 +211,12 @@ internal fun CtaButton(
     val shape = RoundedCornerShape(26.dp)
     val icon = ctaIcon(iconKey)
     Row(
-        modifier.fillMaxWidth().height(52.dp).clip(shape).background(soc.athara.app.shared.designsystem.theme.Teal)
+        modifier.fillMaxWidth().height(52.dp).clip(shape).background(themed(soc.athara.app.shared.designsystem.theme.Teal, AppPalette.Lime))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.padding(end = 8.dp).size(20.dp))
-        Text(label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (icon != null) Icon(icon, contentDescription = null, tint = themed(Color.White, AppPalette.OnLime), modifier = Modifier.padding(end = 8.dp).size(20.dp))
+        Text(label, color = themed(Color.White, AppPalette.OnLime), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

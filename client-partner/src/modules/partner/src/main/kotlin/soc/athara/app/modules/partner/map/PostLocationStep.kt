@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.map
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +43,7 @@ internal fun PostLocationStep(
     @StringRes publishLabel: Int = R.string.partner_add_post_publish,
 ) {
     MapTheme {
-        Box(modifier.fillMaxSize().background(Color.White)) {
+        Box(modifier.fillMaxSize().background(themed(Color.White, AppPalette.Base))) {
             MapScreen(PostMode(fallbackLocation, initialPlaces, publishLabel, onBack, onPublish))
         }
     }

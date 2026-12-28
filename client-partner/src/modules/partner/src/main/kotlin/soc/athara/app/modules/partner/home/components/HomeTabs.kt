@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,10 +42,10 @@ internal fun PartnerPaymentButton(
     icon: Painter,
     contentDescription: String,
     modifier: Modifier = Modifier,
-    container: Modifier = Modifier.background(Teal),
+    container: Modifier = Modifier.background(themed(Teal, AppPalette.Lime)),
     iconSize: androidx.compose.ui.unit.Dp = 36.dp,
     
-    tint: Color? = Color.White,
+    tint: Color? = themed(Color.White, AppPalette.OnLime),
     
     iconBrush: Brush? = null,
 ) {

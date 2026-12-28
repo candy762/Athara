@@ -22,19 +22,19 @@ object MapPalette {
     private var dark = false
     private fun pick(light: String, night: String) = Color.parseColor(if (dark) night else light)
 
-    private val BACKGROUND get() = pick("#F4F6F8", "#0B1320")  // cool off-white
-    private val BLOCK get() = pick("#ECEFF3", "#111B2B")       // land blocks (residential, commercial, ...)
-    private val PARKING get() = pick("#E3E7EC", "#1B2638")
-    private val MINT get() = pick("#CBE8D3", "#12332F")        // parks / vegetation
-    private val WATER get() = pick("#B6EBF3", "#134E4A")       // light cyan
-    private val WATERWAY get() = pick("#8EDCE9", "#0F766E")    // rivers / creeks (slightly deeper so thin lines read)
-    private val WATER_LABEL get() = pick("#2F8FA6", "#5EEAD4")
-    private val SLATE get() = pick("#53708F", "#64748B")       // highways / arterials
-    private val SLATE_CASING get() = pick("#3B5571", "#1E293B")
-    private val LOCAL get() = pick("#FFFFFF", "#334155")                      // secondary + local streets
-    private val LOCAL_CASING get() = pick("#C9D1D9", "#0B1320") // light gray border
-    private val PATH get() = pick("#CDD4DB", "#475569")
-    private val RAIL get() = pick("#B9C5D1", "#475569")
+    private val BACKGROUND get() = pick("#F4F6F8", "#101828")  // cool off-white
+    private val BLOCK get() = pick("#ECEFF3", "#151F30")       // land blocks (residential, commercial, ...)
+    private val PARKING get() = pick("#E3E7EC", "#1D2939")
+    private val MINT get() = pick("#CBE8D3", "#1C3330")        // parks / vegetation
+    private val WATER get() = pick("#B6EBF3", "#17365C")       // light cyan
+    private val WATERWAY get() = pick("#8EDCE9", "#24507F")    // rivers / creeks (slightly deeper so thin lines read)
+    private val WATER_LABEL get() = pick("#2F8FA6", "#8EBBFF")
+    private val SLATE get() = pick("#53708F", "#667085")       // highways / arterials
+    private val SLATE_CASING get() = pick("#3B5571", "#1D2939")
+    private val LOCAL get() = pick("#FFFFFF", "#344054")                      // secondary + local streets
+    private val LOCAL_CASING get() = pick("#C9D1D9", "#101828") // light gray border
+    private val PATH get() = pick("#CDD4DB", "#475467")
+    private val RAIL get() = pick("#B9C5D1", "#475467")
 
     private fun has(k: String, vararg w: String) = w.any { k.contains(it) }
 
@@ -91,12 +91,12 @@ object MapPalette {
                     if (l.sourceId == base && has((l.id + " " + l.sourceLayer).lowercase(), "water_name", "waterway"))
                         l.setProperties(textColor(WATER_LABEL))
                     else if (dark && l.sourceId == base) l.setProperties(
-                        textColor(Color.parseColor("#F8FAFC")),
-                        org.maplibre.android.style.layers.PropertyFactory.textHaloColor(Color.parseColor("#0B1320")),
+                        textColor(Color.parseColor("#F2F4F7")),
+                        org.maplibre.android.style.layers.PropertyFactory.textHaloColor(Color.parseColor("#101828")),
                     )
                 }
                 is org.maplibre.android.style.layers.FillExtrusionLayer -> if (dark && l.sourceId == base) l.setProperties(
-                    org.maplibre.android.style.layers.PropertyFactory.fillExtrusionColor(Color.parseColor("#334155")),
+                    org.maplibre.android.style.layers.PropertyFactory.fillExtrusionColor(Color.parseColor("#344054")),
                 )
                 else -> {}
             }

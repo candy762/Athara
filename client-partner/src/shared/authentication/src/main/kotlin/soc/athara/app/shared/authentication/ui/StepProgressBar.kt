@@ -1,5 +1,7 @@
 package soc.athara.app.shared.authentication.ui
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -73,8 +75,8 @@ internal fun StepProgressBar(
     modifier: Modifier = Modifier,
     totalSteps: Int = SIGN_UP_TOTAL_STEPS,
 ) {
-    val active = colorResource(DsR.color.designsystem_primary)
-    val inactive = colorResource(R.color.authentication_progress_inactive)
+    val active = themed(colorResource(DsR.color.designsystem_primary), AppPalette.Lime)
+    val inactive = themed(colorResource(R.color.authentication_progress_inactive), AppPalette.Raised)
 
     
     var elapsed by remember { mutableFloatStateOf(0f) }
@@ -164,7 +166,7 @@ internal fun StepProgressBar(
                 cornerRadius = CornerRadius(s * 0.28f),
             )
             
-            drawCircle(Color.White, radius = s * 0.09f, center = Offset(cx + s * 0.2f, cy - s * 0.2f))
+            drawCircle(themed(Color.White, AppPalette.OnLime), radius = s * 0.09f, center = Offset(cx + s * 0.2f, cy - s * 0.2f))
         }
     }
 }

@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.reader
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -71,8 +73,8 @@ import soc.athara.app.shared.payments.ble.BleState
 import soc.athara.app.shared.payments.ble.ProximityTuning
 import soc.athara.app.shared.payments.ble.RssiTracker
 
-private val SuccessGreen = Color(0xFF2E9E5B)
-private val WarningAmber = Color(0xFFB26A00)
+private val SuccessGreen: Color get() = themed(Color(0xFF2E9E5B), AppPalette.Success)
+private val WarningAmber: Color get() = themed(Color(0xFFB26A00), AppPalette.Warning)
 
 private sealed interface BleStep {
     data object Idle : BleStep
@@ -275,8 +277,8 @@ internal fun BleCollector(
         Surface(
             modifier = pillModifier,
             shape = CircleShape,
-            color = Teal,
-            contentColor = Color.White,
+            color = themed(Teal, AppPalette.Lime),
+            contentColor = themed(Color.White, AppPalette.OnLime),
             shadowElevation = 6.dp,
         ) {
             Row(
@@ -285,7 +287,7 @@ internal fun BleCollector(
             ) {
                 Text(stringResource(hint ?: R.string.partner_ble_ready), style = MaterialTheme.typography.labelLarge)
                 IconButton(onClick = { setScanning(false) }) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.partner_pay_stop), tint = Color.White)
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.partner_pay_stop), tint = themed(Color.White, AppPalette.OnLime))
                 }
             }
         }
@@ -423,7 +425,7 @@ internal fun BleCollector(
                         modifier = Modifier.size(72.dp).clip(CircleShape).background(SuccessGreen),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = themed(Color.White, AppPalette.OnLime), modifier = Modifier.size(44.dp))
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(formatBlePeso(s.intent.amountMinor), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)

@@ -1,5 +1,8 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
+import androidx.compose.ui.graphics.painter.ColorPainter
 import soc.athara.app.modules.partner.assets.RemoteFonts
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.text.font.FontFamily
@@ -248,16 +251,16 @@ internal fun PartnerActionButton(icon: Painter, label: String, onClick: () -> Un
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painterResource(R.drawable.partner_create_post_bg), contentDescription = null,
+            if (AppPalette.dark) ColorPainter(AppPalette.Lime) else painterResource(R.drawable.partner_create_post_bg), contentDescription = null,
             contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize(),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                icon, contentDescription = null, tint = Color.White,
+                icon, contentDescription = null, tint = themed(Color.White, AppPalette.OnLime),
                 modifier = Modifier.padding(end = 8.dp).size(CreatePostContentSize),
             )
             Text(
-                label, color = Color.White,
+                label, color = themed(Color.White, AppPalette.OnLime),
                 fontFamily = CreatePostFont, fontWeight = FontWeight.Black,
                 fontSize = with(LocalDensity.current) { CreatePostContentSize.toSp() }, maxLines = 1,
             )
@@ -290,7 +293,7 @@ private fun QuickAction(@DrawableRes icon: Int, label: String, onClick: () -> Un
                 .drawWithContent {
                     drawContent()
                     drawRect(
-                        Brush.linearGradient(listOf(QuickActionDeepTeal, Color.Black), start = Offset.Zero, end = Offset(size.width, size.height)),
+                        Brush.linearGradient(listOf(themed(QuickActionDeepTeal, AppPalette.Lime), themed(Color.Black, AppPalette.Lime)), start = Offset.Zero, end = Offset(size.width, size.height)),
                         blendMode = BlendMode.SrcIn,
                     )
                 },
@@ -320,7 +323,7 @@ internal fun Modifier.softFloatingShadow(corner: Dp, base: Color, dark: Boolean)
 internal fun Modifier.neumorphicRaised(
     corner: Dp, base: Color, dark: Boolean, blurRadius: Dp = 4.dp, shadowOffset: Dp = 2.dp,
 ): Modifier = drawBehind {
-    val highlight = if (dark) Color(0xFF2E3A3D) else Color.White
+    val highlight = if (dark) AppPalette.Card else Color.White
     val shade = if (dark) Color(0xFF000000) else Color(0xFFC4BAB0)
     val radius = corner.toPx()
     val blur = blurRadius.toPx()
@@ -422,8 +425,8 @@ private fun SeeAllPostsButton(onClick: () -> Unit, modifier: Modifier = Modifier
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f, label = "seeAllPostsScale")
     val dim by animateFloatAsState(if (pressed) 0.14f else 0f, label = "seeAllPostsDim")
-    val outline = if (PartnerColors.isDark) Color(0xFF4A5A5F) else Color(0xFFD0D5D8)
-    val fill = if (PartnerColors.isDark) Color(0xFF263033) else Color(0xFFEEF0F1)
+    val outline = if (PartnerColors.isDark) AppPalette.Outline else Color(0xFFD0D5D8)
+    val fill = if (PartnerColors.isDark) AppPalette.Card else Color(0xFFEEF0F1)
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }

@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import soc.athara.app.shared.designsystem.ThemeMode
 import soc.athara.app.shared.designsystem.ThemeSettings
 import androidx.compose.material3.FilterChip
@@ -43,7 +45,7 @@ internal fun PartnerSidebar(onItemClick: () -> Unit) {
             Modifier
                 .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 16.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color.White)
+                .background(themed(Color.White, AppPalette.Text))
                 .padding(horizontal = 20.dp, vertical = 14.dp),
         ) {
             Image(

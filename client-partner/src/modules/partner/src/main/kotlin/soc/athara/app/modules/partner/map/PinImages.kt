@@ -262,7 +262,7 @@ object PinSymbols {
             textOffset(arrayOf(0f, 0.15f)),
             textOptional(true),
             textColor(Expression.toColor(Expression.get("color"))),
-            textHaloColor(Color.WHITE),
+            textHaloColor(if (soc.athara.app.shared.designsystem.AppPalette.dark) Color.parseColor("#101828") else Color.WHITE),
             textHaloWidth(1.6f),
         )
 
@@ -335,7 +335,7 @@ object PoiPins {
             iconAnchor(Property.ICON_ANCHOR_BOTTOM), // the tip sits on the place; the name stays just below it
             iconSize(PinSymbols.sizeBase()),
             textColor(color),
-            textHaloColor(Color.WHITE),
+            textHaloColor(if (soc.athara.app.shared.designsystem.AppPalette.dark) Color.parseColor("#101828") else Color.WHITE),
             textHaloWidth(1.6f),
         )
     }

@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.map
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color as AColor
@@ -758,9 +760,9 @@ object FpTap {
 // ---------------------------------------------------------------- UI
 
 // Footprint sheet palette: Material Blue 700 + light tints (replaces the theme's purple/dynamic primary for this sheet only).
-private val FpBlue = Color(0xFF1976D2)
-private val FpBlueTint = Color(0xFFE3F0FC)
-private val FpBlueDeep = Color(0xFF0D47A1)
+private val FpBlue: Color get() = themed(Color(0xFF1976D2), AppPalette.Blue)
+private val FpBlueTint: Color get() = themed(Color(0xFFE3F0FC), AppPalette.BlueContainer)
+private val FpBlueDeep: Color get() = themed(Color(0xFF0D47A1), AppPalette.OnBlueContainer)
 
 internal fun fpIcon(name: String, path: String): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
@@ -795,7 +797,7 @@ private fun FpAction(icon: ImageVector, label: String, enabled: Boolean, onClick
 /** Lightweight live drawing of the shape being edited (no second map view), over faint nearby roads / outlines. */
 @Composable
 private fun FpPreview(ring: List<Pt>, outlines: List<FpTap.Outline>, selected: Int, modifier: Modifier = Modifier) {
-    Box(modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFFECEFF3))) {
+    Box(modifier.clip(RoundedCornerShape(20.dp)).background(themed(Color(0xFFECEFF3), AppPalette.Base))) {
         Canvas(Modifier.fillMaxSize()) {
             if (ring.isEmpty()) return@Canvas
             val lat0 = ring.sumOf { it.lat } / ring.size
@@ -816,22 +818,22 @@ private fun FpPreview(ring: List<Pt>, outlines: List<FpTap.Outline>, selected: I
             // faint context: buildings first, roads on top (white, like the mockup)
             outlines.filter { it.closed && it.pts.size >= 3 }.forEach {
                 val path = pathOf(it.pts, true)
-                drawPath(path, Color(0xFFDDE2E8))
-                drawPath(path, Color(0xFFC9D0D8), style = Stroke(1.dp.toPx()))
+                drawPath(path, themed(Color(0xFFDDE2E8), AppPalette.Card))
+                drawPath(path, themed(Color(0xFFC9D0D8), AppPalette.Raised), style = Stroke(1.dp.toPx()))
             }
             val roads = outlines.filter { !it.closed && it.pts.size >= 2 }
             val isMajor = { c: String -> c.removeSuffix("_link") in setOf("motorway", "trunk", "primary", "secondary") }
             roads.filter { !isMajor(it.cls) }.forEach {
-                drawPath(pathOf(it.pts, false), Color.White,
+                drawPath(pathOf(it.pts, false), themed(Color.White, AppPalette.Raised),
                     style = Stroke(6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             // major + national (secondary) roads: dark slate with a darker casing, on top of the local streets
             roads.filter { isMajor(it.cls) }.forEach {
-                drawPath(pathOf(it.pts, false), Color(0xFF3B5571),
+                drawPath(pathOf(it.pts, false), themed(Color(0xFF3B5571), AppPalette.Outline),
                     style = Stroke(8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             roads.filter { isMajor(it.cls) }.forEach {
-                drawPath(pathOf(it.pts, false), Color(0xFF53708F),
+                drawPath(pathOf(it.pts, false), themed(Color(0xFF53708F), AppPalette.Muted),
                     style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
 
@@ -856,7 +858,7 @@ private fun FpPreview(ring: List<Pt>, outlines: List<FpTap.Outline>, selected: I
         Text(
             "Drag points to adjust",
             Modifier.align(Alignment.TopEnd).padding(8.dp)
-                .background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(12.dp))
+                .background(themed(Color.White.copy(alpha = 0.85f), AppPalette.Card), RoundedCornerShape(12.dp))
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -901,7 +903,7 @@ fun FootprintToolbar(ed: FootprintEditor, onStartWalk: () -> Unit, modifier: Mod
 
     // Blue (#1976D2) instead of the purple / wallpaper-derived primary, for everything inside this sheet.
     val scheme = MaterialTheme.colorScheme.copy(
-        primary = FpBlue, onPrimary = Color.White,
+        primary = FpBlue, onPrimary = themed(Color.White, AppPalette.OnLime),
         primaryContainer = FpBlueTint, onPrimaryContainer = FpBlueDeep,
         secondaryContainer = FpBlueTint, onSecondaryContainer = FpBlueDeep,
     )
@@ -909,7 +911,7 @@ fun FootprintToolbar(ed: FootprintEditor, onStartWalk: () -> Unit, modifier: Mod
         Surface(
             modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp), // taller content scrolls
             shape = RoundedCornerShape(28.dp),
-            color = Color(0xFFF8FAFD),
+            color = themed(Color(0xFFF8FAFD), AppPalette.Card),
             tonalElevation = 2.dp,
             shadowElevation = 8.dp,
         ) {

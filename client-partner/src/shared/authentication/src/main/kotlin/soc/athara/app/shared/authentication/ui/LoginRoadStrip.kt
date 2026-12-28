@@ -1,5 +1,7 @@
 package soc.athara.app.shared.authentication.ui
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -137,6 +139,6 @@ private fun DrawScope.drawRoller(cx: Float, roadY: Float, angle: Float, size: Fl
             cornerRadius = CornerRadius(size * 0.28f),
         )
         
-        drawCircle(Color.White, radius = size * 0.09f, center = Offset(cx + size * 0.2f, cy - size * 0.2f))
+        drawCircle(themed(Color.White, AppPalette.OnLime), radius = size * 0.09f, center = Offset(cx + size * 0.2f, cy - size * 0.2f))
     }
 }

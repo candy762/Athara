@@ -1,5 +1,7 @@
 package soc.athara.app.shared.authentication.ui
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import soc.athara.app.shared.designsystem.stableStatusBarsPadding
 import soc.athara.app.shared.designsystem.stableNavigationBarsPadding
 import androidx.compose.animation.AnimatedVisibility
@@ -61,7 +63,7 @@ internal fun registrationTitle(state: AuthUiState): Int =
     if (state.socialAccount != null) R.string.authentication_social_complete_title else state.accountType.signUpTitle
 
 
-internal fun registrationTint(accent: Color): Color = accent.copy(alpha = 0.10f).compositeOver(Color.White)
+internal fun registrationTint(accent: Color): Color = themed(accent.copy(alpha = 0.10f).compositeOver(Color.White), AppPalette.Base)
 
 
 

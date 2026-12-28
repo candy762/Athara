@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.runtime.LaunchedEffect
 import soc.athara.app.modules.partner.map.PostPlace
 import soc.athara.app.modules.partner.map.placesFromJson
@@ -398,13 +400,13 @@ internal fun ShowcaseListScreen(
             Modifier.align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                 .padding(horizontal = 20.dp, vertical = 16.dp)
-                .clip(RoundedCornerShape(12.dp)).background(Color(0xFF323232))
+                .clip(RoundedCornerShape(12.dp)).background(themed(Color(0xFF323232), AppPalette.Raised))
                 .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.partner_showcase_card_deleted), color = Color.White, fontSize = 14.sp)
             TextButton(onClick = undoDelete) {
-                Text(stringResource(R.string.partner_showcase_card_undo), color = Color(0xFF8AB4F8), fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.partner_showcase_card_undo), color = themed(Color(0xFF8AB4F8), AppPalette.Lime), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -549,7 +551,7 @@ private fun ShowcaseCardItem(
             )
         } else {
             
-            Box(Modifier.fillMaxSize().background(Color(0xFF3A3F42)))
+            Box(Modifier.fillMaxSize().background(themed(Color(0xFF3A3F42), AppPalette.Raised)))
         }
         
         Box(

@@ -1,5 +1,7 @@
 package soc.athara.app.shared.designsystem
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -17,7 +19,7 @@ import soc.athara.app.core.identityapi.AccountType
 
 @Composable
 fun AccountTypeBadge(type: AccountType, modifier: Modifier = Modifier, size: Dp = 48.dp) {
-    val accent = colorResource(type.accentColor)
+    val accent = themed(colorResource(type.accentColor), AppPalette.Blue)
     Box(
         modifier = modifier.size(size).background(accent.copy(alpha = 0.14f), CircleShape),
         contentAlignment = Alignment.Center,

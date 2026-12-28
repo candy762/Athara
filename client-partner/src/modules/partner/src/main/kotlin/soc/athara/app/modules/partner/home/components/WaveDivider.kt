@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import android.graphics.BlurMaskFilter
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -18,7 +20,7 @@ import androidx.compose.ui.unit.dp
 
 internal val WaveHeight = 72.dp
 
-private val Backdrop = Color(0xFFECE7E2)
+private val Backdrop: Color get() = themed(Color(0xFFECE7E2), AppPalette.Base)
 private val WaveShadow = Color(0x38584A3E)
 
 
@@ -59,5 +61,5 @@ internal fun Modifier.waveBackdrop(topBleed: Dp, sideBleed: Dp = 20.dp): Modifie
             canvas.nativeCanvas.drawPath(curve.asAndroidPath(), paint)
         }
     }
-    drawPath(curve, Color.White.copy(alpha = 0.9f), style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(curve, themed(Color.White.copy(alpha = 0.9f), AppPalette.Raised), style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round))
 }

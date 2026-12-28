@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,10 +63,10 @@ import soc.athara.app.shared.designsystem.stableNavigationBarsPadding
 import soc.athara.app.shared.designsystem.stableStatusBarsPadding
 
 
-private val RatingTrack = Color(0xFFE0E0E0)
+private val RatingTrack: Color get() = themed(Color(0xFFE0E0E0), AppPalette.Raised)
 
 
-private val RatingYellow = Color(0xFFE2A904)
+private val RatingYellow: Color get() = themed(Color(0xFFE2A904), AppPalette.Rating)
 
 
 private const val RatingMutedAlpha = 0.55f

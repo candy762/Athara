@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -75,8 +77,8 @@ import soc.athara.app.shared.designsystem.theme.TextSecondary
 import kotlin.math.max
 import kotlin.math.min
 
-private val Positive = Color(0xFF1F9D55)
-private val Negative = Color(0xFFD64545)
+private val Positive: Color get() = themed(Color(0xFF1F9D55), AppPalette.Success)
+private val Negative: Color get() = themed(Color(0xFFD64545), AppPalette.Error)
 
 
 private const val UseMockTrend = true

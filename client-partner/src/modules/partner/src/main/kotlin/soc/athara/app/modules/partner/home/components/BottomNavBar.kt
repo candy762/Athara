@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.animation.animateColorAsState
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -82,9 +84,9 @@ import soc.athara.app.shared.designsystem.theme.TealSoft
 internal enum class NavTab { Home, Partner, Menu, Profile }
 
 
-private val NavCharcoal = Color(0xFF2B2B2B)
+private val NavCharcoal: Color get() = themed(Color(0xFF2B2B2B), AppPalette.Raised)
 
-private val NavWhite = Color(0xFFF5F5F5)
+private val NavWhite: Color get() = themed(Color(0xFFF5F5F5), AppPalette.Text)
 private val GlassBlur = 32.dp
 private val PartnerPaymentSize = 46.dp
 private val ItemSize = 40.dp

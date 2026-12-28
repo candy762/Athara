@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.map
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -241,7 +243,7 @@ object PoiFilter {
     }
 }
 
-private val Royal = Color(0xFF2563EB)
+private val Royal: Color get() = themed(Color(0xFF2563EB), AppPalette.BlueFill)
 
 /**
  * Always-visible, horizontally scrolling row of multi-select category pills. Picked pills slide to the front, and the
@@ -286,11 +288,11 @@ fun FilterBar(ui: FilterUi, onChange: () -> Unit, modifier: Modifier = Modifier)
 
 @Composable
 private fun FilterPill(text: String, icon: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val fg = if (selected) Color.White else Color(0xFF1F2937)
+    val fg = if (selected) themed(Color.White, AppPalette.OnLime) else themed(Color(0xFF1F2937), AppPalette.Text)
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = if (selected) Royal else Color.White, // white, so the pills stand out on the gray search sheet
+        color = if (selected) Royal else themed(Color.White, AppPalette.Raised), // white, so the pills stand out on the gray search sheet
         contentColor = fg,
         shadowElevation = 0.dp,
     ) {

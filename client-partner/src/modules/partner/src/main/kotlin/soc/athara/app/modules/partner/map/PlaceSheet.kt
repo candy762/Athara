@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.map
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as AColor
@@ -129,7 +131,7 @@ fun PlaceSheet(
     modifier: Modifier = Modifier,
 ) {
     val tint = Color(AColor.parseColor(PinCats.COLOR[info.cat] ?: PinCats.DEFAULT))
-    val ink = Color(0xFF1B2430)
+    val ink = themed(Color(0xFF1B2430), AppPalette.Text)
     val sheetH = PlaceSheetSpec.heightDp(LocalConfiguration.current.screenHeightDp).dp
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -143,7 +145,7 @@ fun PlaceSheet(
     Surface(
         modifier = modifier.fillMaxWidth().height(sheetH + nav),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        color = Color.White,
+        color = themed(Color.White, AppPalette.Card),
         contentColor = ink,
         shadowElevation = 12.dp,
     ) {
@@ -167,19 +169,19 @@ fun PlaceSheet(
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.clip(RoundedCornerShape(8.dp)).background(tint.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                            Text(PlaceLabels.label(info.cat), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = lerp(tint, Color.Black, 0.35f))
+                            Text(PlaceLabels.label(info.cat), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = lerp(tint, themed(Color.Black, Color.White), 0.35f))
                         }
-                        if (distanceM != null) Text("   " + distanceText(distanceM), fontSize = 14.sp, color = Color(0xFF5B6675))
+                        if (distanceM != null) Text("   " + distanceText(distanceM), fontSize = 14.sp, color = themed(Color(0xFF5B6675), AppPalette.Muted))
                     }
                     Spacer(Modifier.height(10.dp))
-                    Text(PlaceLabels.blurb(info.cat), fontSize = 15.sp, color = Color(0xFF3A4452))
+                    Text(PlaceLabels.blurb(info.cat), fontSize = 15.sp, color = themed(Color(0xFF3A4452), AppPalette.Soft))
                     if (onRemove != null) TextButton(onClick = onRemove, contentPadding = PaddingValues(0.dp)) { Text("Remove this pin") }
                 }
             }
             // X: close the sheet (and un-select the pin)
             Box(
                 Modifier.align(Alignment.TopEnd).padding(12.dp).size(36.dp).clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.92f)).clickable(onClick = onClose),
+                    .background(themed(Color.White.copy(alpha = 0.92f), AppPalette.Raised)).clickable(onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Default.Close, contentDescription = "Close", tint = ink, modifier = Modifier.size(20.dp)) }
         }

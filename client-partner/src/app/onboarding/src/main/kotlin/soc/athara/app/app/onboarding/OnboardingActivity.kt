@@ -1,5 +1,7 @@
 package soc.athara.app.app.onboarding
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import android.app.Activity
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
@@ -217,7 +219,7 @@ private fun DrawScope.drawRoller(distance: Float, lift: Float, color: Color) {
             cornerRadius = CornerRadius(s * 0.28f),
         )
         
-        drawCircle(Color.White, radius = s * 0.09f, center = Offset(cx + s * 0.2f, cy - s * 0.2f))
+        drawCircle(themed(Color.White, AppPalette.OnLime), radius = s * 0.09f, center = Offset(cx + s * 0.2f, cy - s * 0.2f))
     }
 }
 
@@ -309,7 +311,7 @@ internal fun WelcomeScreen(onGetStarted: () -> Unit) {
                         clip = true
                         shadowElevation = 12.dp.toPx()
                     }
-                    .background(Color.White),
+                    .background(themed(Color.White, AppPalette.Card)),
             )
 
             Column(

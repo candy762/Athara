@@ -1,5 +1,6 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.HorizontalDivider
@@ -615,7 +616,7 @@ private fun DeleteButton(label: String, onClick: () -> Unit, modifier: Modifier 
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f, label = "deleteShowcaseCardScale")
     val red = MaterialTheme.colorScheme.error
-    val fill = if (PartnerColors.isDark) Color(0xFF3A2224) else Color(0xFFFDECEC)
+    val fill = if (PartnerColors.isDark) AppPalette.ErrorContainer else Color(0xFFFDECEC)
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -634,7 +635,7 @@ private fun DeleteButton(label: String, onClick: () -> Unit, modifier: Modifier 
 
 @Composable
 private fun PublishButton(label: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val onAccent = if (PartnerColors.isDark) Color(0xFF0F1415) else Color.White
+    val onAccent = if (PartnerColors.isDark) AppPalette.OnLime else Color.White
     Box(
         modifier.clip(RoundedCornerShape(16.dp))
             .background(PartnerColors.accent.copy(alpha = if (enabled) 1f else 0.35f))
@@ -665,7 +666,7 @@ private fun BottomBar(draftEnabled: Boolean, publishEnabled: Boolean, onDraft: (
         ) {
             Text(
                 stringResource(R.string.partner_add_post_publish), fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                color = if (PartnerColors.isDark) Color(0xFF0F1415) else Color.White,
+                color = if (PartnerColors.isDark) AppPalette.OnLime else Color.White,
             )
         }
     }
@@ -683,7 +684,7 @@ private fun EditPhotoPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 private fun AddPhotoButton(onClick: () -> Unit) {
-    val onAccent = if (PartnerColors.isDark) Color(0xFF0F1415) else Color.White
+    val onAccent = if (PartnerColors.isDark) AppPalette.OnLime else Color.White
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(PartnerColors.accent)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 22.dp, vertical = 12.dp),

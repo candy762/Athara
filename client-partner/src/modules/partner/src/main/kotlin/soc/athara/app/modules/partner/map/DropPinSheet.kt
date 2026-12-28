@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.map
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import soc.athara.app.modules.partner.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -18,9 +20,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Teal = Color(0xFF00897B)          // Material Teal 600
-private val TealTint = Color(0xFFE0F2F1)      // Teal 50: the toned-down "Pin only" pill
-private val TealDeep = Color(0xFF00695C)      // Teal 800
+private val Teal: Color get() = themed(Color(0xFF00897B), AppPalette.Lime)          // Material Teal 600
+private val TealTint: Color get() = themed(Color(0xFFE0F2F1), AppPalette.LimeContainer)      // Teal 50: the toned-down "Pin only" pill
+private val TealDeep: Color get() = themed(Color(0xFF00695C), AppPalette.Lime)      // Teal 800
 
 private val IconLocationOn = fpIcon(
     "location_on",
@@ -42,7 +44,7 @@ fun DropPinSheet(
     Surface(
         modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
-        color = Color(0xFFF8FAFD),
+        color = themed(Color(0xFFF8FAFD), AppPalette.Card),
         tonalElevation = 2.dp,
         shadowElevation = 8.dp,
     ) {
@@ -65,7 +67,7 @@ fun DropPinSheet(
                     onFootprints,
                     Modifier.weight(1f).height(40.dp),
                     shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = themed(Color.White, AppPalette.OnLime)),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 ) {
                     Icon(painterResource(R.drawable.ic_map_pins_solid), contentDescription = null, modifier = Modifier.size(20.dp))

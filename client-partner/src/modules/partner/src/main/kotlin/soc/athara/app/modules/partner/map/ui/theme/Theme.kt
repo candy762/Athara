@@ -24,6 +24,7 @@ fun MapTheme(
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    soc.athara.app.shared.designsystem.AppPalette.dark = darkTheme
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current

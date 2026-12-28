@@ -1,5 +1,7 @@
 package soc.athara.app.shared.authentication.ui
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,13 +58,13 @@ internal fun ColumnScope.SocialCompleteContent(
     Text(
         text = stringResource(R.string.authentication_social_complete_subtitle),
         style = MaterialTheme.typography.bodyMedium,
-        color = colorResource(R.color.authentication_muted),
+        color = themed(colorResource(R.color.authentication_muted), AppPalette.Muted),
     )
 
     
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = themed(Color.White, AppPalette.OnLime),
         shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -95,7 +97,7 @@ internal fun ColumnScope.SocialCompleteContent(
                         stringResource(R.string.authentication_social_apple_account)
                     } else "",
                     style = MaterialTheme.typography.bodySmall,
-                    color = colorResource(R.color.authentication_muted),
+                    color = themed(colorResource(R.color.authentication_muted), AppPalette.Muted),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

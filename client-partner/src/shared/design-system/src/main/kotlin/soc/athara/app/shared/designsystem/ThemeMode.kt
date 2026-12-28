@@ -46,23 +46,66 @@ fun isAppDarkTheme(): Boolean = when (ThemeSettings.mode(LocalContext.current)) 
     ThemeMode.DARK -> true
 }
 
-val AppDarkColors = darkColorScheme(
-    primary = Color(0xFF0F766E), onPrimary = Color(0xFFF8FAFC),
-    primaryContainer = Color(0xFF134E4A), onPrimaryContainer = Color(0xFFF8FAFC),
-    secondary = Color(0xFF5EEAD4), onSecondary = Color(0xFF0B1320),
-    secondaryContainer = Color(0xFF134E4A), onSecondaryContainer = Color(0xFFF8FAFC),
-    background = Color(0xFF0B1320), onBackground = Color(0xFFF8FAFC),
-    surface = Color(0xFF0B1320), onSurface = Color(0xFFF8FAFC),
-    surfaceVariant = Color(0xFF334155), onSurfaceVariant = Color(0xFFCBD5E1),
-    surfaceContainerLowest = Color(0xFF0B1320), surfaceContainerLow = Color(0xFF334155),
-    surfaceContainer = Color(0xFF334155), surfaceContainerHigh = Color(0xFF334155),
-    surfaceContainerHighest = Color(0xFF334155),
-    outline = Color(0xFF64748B), outlineVariant = Color(0xFF334155),
-)
+/**
+ * The dark palette, and the only place dark hex values should be added.
+ * Depth comes from lighter surfaces: Base (screen) -> Card (cards, sheets, dialogs) -> Raised (controls on cards).
+ */
+object AppPalette {
+    /** Set by the theme composables; snapshot state, so draw lambdas and getters update too. */
+    var dark by mutableStateOf(false)
+
+    val Lime = Color(0xFFBFFF3A)
+    val OnLime = Color(0xFF101828)
+    val LimeContainer = Color(0xFF344739)
+    val Base = Color(0xFF101828)
+    val Card = Color(0xFF1D2939)
+    val Raised = Color(0xFF344054)
+    val Text = Color(0xFFF2F4F7)
+    val Soft = Color(0xFFD0D5DD)
+    val Muted = Color(0xFF98A2B3)
+    val Outline = Color(0xFF667085)
+    // Status hues, softened for dark surfaces.
+    val Error = Color(0xFFF97066)
+    val ErrorContainer = Color(0xFF3A1F24)
+    val Heart = Color(0xFFFF7A93)
+    val Success = Color(0xFF47CD89)
+    val Warning = Color(0xFFFDB022)
+    val Rating = Color(0xFFF2C14B)
+    val Orange = Color(0xFFFF9F5A)
+    val Blue = Color(0xFF6EA8FE)
+    val BlueFill = Color(0xFF528BFF)
+    val BlueContainer = Color(0xFF1F3352)
+    val OnBlueContainer = Color(0xFFB2CCFF)
+}
+
+/** [light] in light mode (unchanged), [night] in dark mode. */
+fun themed(light: Color, night: Color): Color = if (AppPalette.dark) night else light
+
+val AppDarkColors = with(AppPalette) {
+    darkColorScheme(
+        primary = Lime, onPrimary = OnLime,
+        primaryContainer = LimeContainer, onPrimaryContainer = Text,
+        secondary = Lime, onSecondary = OnLime,
+        secondaryContainer = LimeContainer, onSecondaryContainer = Text,
+        tertiary = Blue, onTertiary = OnLime,
+        background = Base, onBackground = Text,
+        surface = Base, onSurface = Text,
+        surfaceVariant = Raised, onSurfaceVariant = Soft,
+        surfaceContainerLowest = Base, surfaceContainerLow = Card,
+        surfaceContainer = Card, surfaceContainerHigh = Card,
+        surfaceContainerHighest = Raised,
+        surfaceTint = Color.Transparent,
+        outline = Outline, outlineVariant = Raised,
+        error = Error, onError = OnLime,
+        errorContainer = ErrorContainer, onErrorContainer = Text,
+        inverseSurface = Text, inverseOnSurface = Base,
+    )
+}
 
 /** Status and navigation bar icons that contrast with the current theme. */
 @Composable
 fun ThemedSystemBars(dark: Boolean) {
+    AppPalette.dark = dark
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect

@@ -1,5 +1,7 @@
 package soc.athara.app.shared.authentication.ui
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import soc.athara.app.shared.designsystem.stableNavigationBarsPadding
 import soc.athara.app.shared.designsystem.stableStatusBarsPadding
 import androidx.compose.foundation.BorderStroke
@@ -79,7 +81,7 @@ internal fun LoginScreen(
     social: SocialActions = SocialActions.None,
 ) {
     val google = rememberGoogleSignIn(social)
-    val muted = colorResource(R.color.authentication_muted)
+    val muted = themed(colorResource(R.color.authentication_muted), AppPalette.Muted)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(
             modifier = Modifier
@@ -204,13 +206,13 @@ internal fun LoginScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    HorizontalDivider(Modifier.weight(1f), color = colorResource(R.color.authentication_field_border))
+                    HorizontalDivider(Modifier.weight(1f), color = themed(colorResource(R.color.authentication_field_border), AppPalette.Outline))
                     Text(
                         text = stringResource(R.string.authentication_or_continue_with),
                         style = MaterialTheme.typography.bodyMedium,
                         color = muted,
                     )
-                    HorizontalDivider(Modifier.weight(1f), color = colorResource(R.color.authentication_field_border))
+                    HorizontalDivider(Modifier.weight(1f), color = themed(colorResource(R.color.authentication_field_border), AppPalette.Outline))
                 }
                 Spacer(Modifier.height(14.dp))
 
@@ -265,8 +267,8 @@ private fun LoginField(
     onDone: () -> Unit = {},
 ) {
     var visible by remember { mutableStateOf(false) }
-    val muted = colorResource(R.color.authentication_muted)
-    val container = colorResource(R.color.authentication_field_background)
+    val muted = themed(colorResource(R.color.authentication_muted), AppPalette.Muted)
+    val container = themed(colorResource(R.color.authentication_field_background), AppPalette.Card)
     CompactTextField(
         value = value,
         onValueChange = onChange,
@@ -297,7 +299,7 @@ private fun LoginField(
             unfocusedContainerColor = container,
             errorContainerColor = container,
             focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = colorResource(R.color.authentication_field_border),
+            unfocusedBorderColor = themed(colorResource(R.color.authentication_field_border), AppPalette.Outline),
             focusedLeadingIconColor = muted,
             unfocusedLeadingIconColor = muted,
             focusedTrailingIconColor = muted,

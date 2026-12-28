@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -59,7 +61,7 @@ internal fun ShowcaseFrame(paths: List<String>, maxWidth: androidx.compose.ui.un
     Box(
         modifier.widthIn(max = maxWidth)
             .shadow(12.dp, shape, clip = false, ambientColor = soft, spotColor = soft)
-            .clip(shape).background(Color.White),
+            .clip(shape).background(themed(Color.White, AppPalette.Card)),
     ) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(StripPadding),
@@ -78,7 +80,7 @@ private fun StripThumb(path: String, onClick: () -> Unit) {
     Box(
         Modifier.size(StripThumbSize)
             .shadow(4.dp, shape, clip = false, ambientColor = soft, spotColor = soft)
-            .clip(shape).background(Color(0xFFEDEDED))
+            .clip(shape).background(themed(Color(0xFFEDEDED), AppPalette.Raised))
             .clickable(role = Role.Button, onClick = onClick),
     ) {
         if (bitmap != null) Image(bitmap, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

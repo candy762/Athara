@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -13,31 +15,30 @@ import soc.athara.app.shared.designsystem.theme.TealSoft
 import soc.athara.app.shared.designsystem.theme.TextPrimary
 import soc.athara.app.shared.designsystem.theme.TextSecondary
 
-private val DarkBackground = Color(0xFF0B1320)
 
 
 internal object PartnerColors {
     val isDark: Boolean @Composable get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val base: Color @Composable get() = if (isDark) DarkBackground else Color.White
-    val textPrimary: Color @Composable get() = if (isDark) Color(0xFFF8FAFC) else TextPrimary
-    val textSecondary: Color @Composable get() = if (isDark) Color(0xFFCBD5E1) else TextSecondary
-    val surfaceMuted: Color @Composable get() = if (isDark) Color(0xFF334155) else SurfaceMuted
-    val divider: Color @Composable get() = if (isDark) Color(0xFF334155) else Divider
-    val tealLight: Color @Composable get() = if (isDark) Color(0xFF134E4A) else TealLight
-    val tealMid: Color @Composable get() = if (isDark) Color(0xFF0F766E) else Color(0xFFBFDCD7)
+    val base: Color @Composable get() = if (isDark) AppPalette.Base else Color.White
+    val textPrimary: Color @Composable get() = if (isDark) AppPalette.Text else TextPrimary
+    val textSecondary: Color @Composable get() = if (isDark) AppPalette.Muted else TextSecondary
+    val surfaceMuted: Color @Composable get() = if (isDark) AppPalette.Raised else SurfaceMuted
+    val divider: Color @Composable get() = if (isDark) AppPalette.Raised else Divider
+    val tealLight: Color @Composable get() = if (isDark) AppPalette.LimeContainer else TealLight
+    val tealMid: Color @Composable get() = if (isDark) AppPalette.LimeContainer else Color(0xFFBFDCD7)
     
-    val accent: Color @Composable get() = if (isDark) Color(0xFF5EEAD4) else Teal
+    val accent: Color @Composable get() = if (isDark) AppPalette.Lime else Teal
     val taupe: Color @Composable get() = if (isDark) Color(0xFFCDB9A6) else Color(0xFF8F7A68)
     
-    val performanceSurface: Color @Composable get() = if (isDark) Color(0xFF334155) else Color(0xFFECE7E2)
+    val performanceSurface: Color @Composable get() = if (isDark) AppPalette.Card else Color(0xFFECE7E2)
     
-    val textSoft: Color @Composable get() = if (isDark) Color(0xFFCBD5E1) else Color(0xFF4A5D66)
+    val textSoft: Color @Composable get() = if (isDark) AppPalette.Soft else Color(0xFF4A5D66)
     
-    val cardSurface: Color @Composable get() = if (isDark) Color(0xFF334155) else Color.White
+    val cardSurface: Color @Composable get() = if (isDark) AppPalette.Card else Color.White
     
-    val actionButton: Color @Composable get() = if (isDark) Color(0xFF0F766E) else Color(0xFF1B1B1B)
+    val actionButton: Color @Composable get() = if (isDark) AppPalette.Lime else Color(0xFF1B1B1B)
     
-    val paymentIconTeal: Color get() = Color(0xFF0E6E64)
-    val paymentIconOrange: Color get() = Color(0xFFC65A11)
-    val navGlass: Color @Composable get() = if (isDark) Color(0xFF334155) else Color.White
+    val paymentIconTeal: Color get() = themed(Color(0xFF0E6E64), AppPalette.Lime)
+    val paymentIconOrange: Color get() = themed(Color(0xFFC65A11), AppPalette.Orange)
+    val navGlass: Color @Composable get() = if (isDark) AppPalette.Card else Color.White
 }

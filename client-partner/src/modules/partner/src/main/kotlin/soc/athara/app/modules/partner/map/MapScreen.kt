@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.map
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import soc.athara.app.shared.designsystem.isAppDarkTheme
 import soc.athara.app.modules.partner.R
 import android.Manifest
@@ -917,7 +919,7 @@ internal fun MapScreen(post: PostMode? = null) {
         Column(
             Modifier.align(Alignment.TopCenter).fillMaxWidth()
                 .shadow(6.dp, headerShape, clip = false)
-                .background(androidx.compose.ui.graphics.Color(0xFFE8EAED), headerShape)
+                .background(themed(androidx.compose.ui.graphics.Color(0xFFE8EAED), AppPalette.Card), headerShape)
                 .statusBarsPadding().padding(12.dp)
         ) {
             if (post != null) PostBar(
@@ -1075,16 +1077,16 @@ internal fun MapScreen(post: PostMode? = null) {
                     }
                 },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 96.dp), // sits above the pin button
-                containerColor = androidx.compose.ui.graphics.Color.White,
-                contentColor = androidx.compose.ui.graphics.Color.Black,
+                containerColor = themed(androidx.compose.ui.graphics.Color.White, AppPalette.Card),
+                contentColor = themed(androidx.compose.ui.graphics.Color.Black, AppPalette.Text),
             ) {
                 // bullseye: black disc, white ring, black centre dot (proportions of the supplied icon)
                 Canvas(Modifier.size(26.dp).semantics { contentDescription = "My location" }) {
                     val half = size.minDimension / 2
                     val ctr = Offset(size.width / 2, size.height / 2)
-                    drawCircle(androidx.compose.ui.graphics.Color.Black, radius = half * 213f / 256f, center = ctr)
-                    drawCircle(androidx.compose.ui.graphics.Color.White, radius = half * 149f / 256f, center = ctr)
-                    drawCircle(androidx.compose.ui.graphics.Color.Black, radius = half * 107f / 256f, center = ctr)
+                    drawCircle(themed(androidx.compose.ui.graphics.Color.Black, AppPalette.Text), radius = half * 213f / 256f, center = ctr)
+                    drawCircle(themed(androidx.compose.ui.graphics.Color.White, AppPalette.Card), radius = half * 149f / 256f, center = ctr)
+                    drawCircle(themed(androidx.compose.ui.graphics.Color.Black, AppPalette.Text), radius = half * 107f / 256f, center = ctr)
                 }
             }
 
@@ -1106,11 +1108,11 @@ internal fun MapScreen(post: PostMode? = null) {
                     }
                 },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 48.dp),
-                containerColor = if (fpActive) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White,
-                contentColor = if (fpActive) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black,
+                containerColor = if (fpActive) themed(androidx.compose.ui.graphics.Color.Black, AppPalette.Lime) else themed(androidx.compose.ui.graphics.Color.White, AppPalette.Card),
+                contentColor = if (fpActive) themed(androidx.compose.ui.graphics.Color.White, AppPalette.OnLime) else themed(androidx.compose.ui.graphics.Color.Black, AppPalette.Text),
             ) {
                 if (gettingFix) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = androidx.compose.ui.graphics.Color.White, strokeWidth = 2.5.dp)
+                    CircularProgressIndicator(Modifier.size(24.dp), color = themed(androidx.compose.ui.graphics.Color.White, AppPalette.OnLime), strokeWidth = 2.5.dp)
                 } else {
                     Icon(
                         painterResource(R.drawable.ic_map_pin),
@@ -1134,8 +1136,8 @@ internal fun MapScreen(post: PostMode? = null) {
             SmallFloatingActionButton(
                 onClick = { map?.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.zoomTo(STREET_ZOOM)) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom),
-                containerColor = androidx.compose.ui.graphics.Color.White,
-                contentColor = androidx.compose.ui.graphics.Color.Black,
+                containerColor = themed(androidx.compose.ui.graphics.Color.White, AppPalette.Card),
+                contentColor = themed(androidx.compose.ui.graphics.Color.Black, AppPalette.Text),
             ) { Text("$zoomLevel") }
         }
 
@@ -1182,6 +1184,8 @@ internal fun MapScreen(post: PostMode? = null) {
                         onClick = { level = lv },
                         containerColor = if (lv == level) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.surface,
+                        contentColor = if (lv == level) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurface,
                     ) { Text("L$lv") }
                 }
             }

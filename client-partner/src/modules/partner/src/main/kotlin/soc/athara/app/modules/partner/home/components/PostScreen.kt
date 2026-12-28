@@ -1,5 +1,7 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.runtime.LaunchedEffect
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -57,7 +59,7 @@ import soc.athara.app.modules.partner.R
 import soc.athara.app.modules.partner.data.PostPublisher
 
 /** Same background the personal feed uses behind its post cards (light mode). */
-private val FeedBackground = Color(0xFFF5F5F5)
+private val FeedBackground: Color get() = themed(Color(0xFFF5F5F5), AppPalette.Base)
 
 /**
  * Post: a list of the partner's posts shown as the personal feed's post card ([PartnerPostCard]). + and Edit open

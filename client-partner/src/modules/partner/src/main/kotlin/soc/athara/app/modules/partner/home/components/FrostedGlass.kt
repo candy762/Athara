@@ -1,5 +1,6 @@
 package soc.athara.app.modules.partner.home.components
 
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -57,9 +58,9 @@ private val MilkySpec = GlassSpec(
     fallback = Color.White.copy(alpha = 0.80f),
 )
 private val CoolGraySpec = GlassSpec(
-    base = Color(0xFF182024), veil = Color(0xFFC9D6E0).copy(alpha = 0.16f), desaturate = 0.35f, blur = 36.dp,
+    base = Color(0xFF1D2939), veil = Color(0xFFC9D6E0).copy(alpha = 0.16f), desaturate = 0.35f, blur = 36.dp,
     noise = 0.025f, topGlow = 0.10f, edgeGlow = 0.05f, cool = Color(0xFF8FB0CC).copy(alpha = 0.10f),
-    fallback = Color(0xFF2C373E).copy(alpha = 0.88f),
+    fallback = Color(0xFF1D2939).copy(alpha = 0.88f),
 )
 private val MilkyBlackSpec = GlassSpec(
     base = Color.Black, veil = Color.Black.copy(alpha = 0.55f), desaturate = 0.30f, blur = 32.dp,
@@ -69,7 +70,7 @@ private val MilkyBlackSpec = GlassSpec(
 
 
 internal val glassContent: Color
-    @Composable get() = if (PartnerColors.isDark) Color(0xFFEEF3F6) else Color(0xFF1F2A2D)
+    @Composable get() = if (PartnerColors.isDark) AppPalette.Text else Color(0xFF1F2A2D)
 
 
 

@@ -1,5 +1,7 @@
 package soc.athara.app.shared.authentication.ui
 
+import soc.athara.app.shared.designsystem.themed
+import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -93,9 +95,9 @@ internal fun CompactTextField(
     )
     val fieldShape = if (soft) RoundedCornerShape(16.dp) else shape
     val fieldColors = if (soft) OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = Color.White,
-        unfocusedContainerColor = Color.White,
-        errorContainerColor = Color.White,
+        focusedContainerColor = themed(Color.White, AppPalette.Card),
+        unfocusedContainerColor = themed(Color.White, AppPalette.Card),
+        errorContainerColor = themed(Color.White, AppPalette.Card),
         focusedBorderColor = Color.Transparent,
         unfocusedBorderColor = Color.Transparent,
         errorBorderColor = Color.Transparent,
