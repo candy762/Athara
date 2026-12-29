@@ -60,7 +60,7 @@ internal fun PartnerSidebar(onItemClick: () -> Unit) {
         SidebarItem(Icons.Outlined.Settings, R.string.partner_sidebar_settings, onItemClick)
         SidebarItem(Icons.AutoMirrored.Outlined.HelpOutline, R.string.partner_sidebar_help, onItemClick)
         SidebarItem(Icons.Outlined.Info, R.string.partner_sidebar_about, onItemClick)
-        Text("Build 7", color = PartnerColors.textSecondary, modifier = Modifier.padding(start = 28.dp, top = 16.dp))
+        Text("Build 8", color = PartnerColors.textSecondary, modifier = Modifier.padding(start = 28.dp, top = 16.dp))
     }
 }
 

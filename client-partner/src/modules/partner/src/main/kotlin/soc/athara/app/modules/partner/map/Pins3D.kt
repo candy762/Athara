@@ -263,10 +263,9 @@ object Detail {
             pushedDetailVersion = detailVersion
         }
         val all = ArrayList<PinSpec>(poiPins)
-        all.addAll(userPins)
         all.addAll(transitPins)
         if (zoom >= 18.0) all.addAll(osmPins.values) // entrances / parking points only when close
-        val key = "${all.size}:${all.sumOf { (it.key + it.name + it.lat + it.lon).hashCode().toLong() }}"
+        val key = "${all.size}:${all.sumOf { (it.key + it.name + it.lat + it.lon).hashCode().toLong() }}:${userPins.hashCode()}"
         if (pushedStyle !== style || key != pushedPinsKey) {
             val out = ArrayList<Feature>(all.size)
             for (p in all) out.add(Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).also {
@@ -278,11 +277,12 @@ object Detail {
                 it.addNumberProperty("prio", p.prio) // lower = placed first when pins crowd each other
             })
             style.getSourceAs<GeoJsonSource>(PinSymbols.SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(out))
+            UserPinLayer.show(style, userPins.map { Triple(it.key, it.lat, it.lon) })
             pushedPinsKey = key
             android.util.Log.d(
                 "AtharaPins",
-                "build 7: dropped=${userPins.size} pushed=${out.size} zoom=$zoom source=${style.getSource(PinSymbols.SOURCE) != null} " +
-                    "layer=${style.getLayer(PinSymbols.LAYER) != null} icon=${style.getImage("pin-drop") != null}",
+                "build 8: dropped=${userPins.size} pushed=${out.size} zoom=$zoom source=${style.getSource(PinSymbols.SOURCE) != null} " +
+                    "layer=${style.getLayer(UserPinLayer.LAYER) != null} icon=${style.getImage("pin-drop") != null}",
             )
         }
         pushedStyle = style

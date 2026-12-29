@@ -26,7 +26,7 @@ import kotlin.math.sin
  */
 object PinAnim {
     private const val SRC = "pinsel-source"
-    private const val LAYER = "pinsel-layer"
+    const val LAYER = "pinsel-layer"
     private const val FRAMES = 12
     private const val FRAME_MS = 22L
 
@@ -49,7 +49,7 @@ object PinAnim {
 
     /** Layer ids a tap should hit: our pins, the selected overlay, and the style's own place (POI) pins. */
     fun tapLayers(style: Style): Array<String> =
-        (listOf(PinSymbols.LAYER, PinSymbols.LAYER_FULL, LAYER) + PoiPins.layers(style).map { it.id }).toTypedArray()
+        (listOf(PinSymbols.LAYER, PinSymbols.LAYER_FULL, LAYER, UserPinLayer.LAYER) + PoiPins.layers(style).map { it.id }).toTypedArray()
 
     /** A tapped feature from any pin layer -> the common pin shape (pid, cat, name, color, sc). Null if it isn't a pin. */
     fun normalize(f: Feature?): Feature? {
