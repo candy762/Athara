@@ -1,5 +1,11 @@
 package soc.athara.app.modules.partner.home.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -375,6 +381,7 @@ internal fun PostForm(
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()),
                 ) {
                     val featured = rememberFileBitmap(imagePath, maxSide = 1400)
+                    var coverTextHeight by remember { mutableIntStateOf(0) }
                     val coverHeight = (LocalConfiguration.current.screenHeightDp * 0.52f).dp
                     Box(Modifier.fillMaxWidth().heightIn(min = coverHeight).background(PartnerColors.surfaceMuted)) {
                         if (featured != null) {
@@ -387,12 +394,15 @@ internal fun PostForm(
                                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
                             )
                         } else {
-                            Box(Modifier.align(Alignment.Center)) { AddPhotoButton(onClick = { pickFeatured.launch(imageOnly) }) }
+                            PhotoGrid(
+                                textHeight = coverTextHeight, onClick = { pickFeatured.launch(imageOnly) },
+                                modifier = Modifier.matchParentSize(),
+                            )
                         }
                         CoverText(
                             title = header, onTitle = { header = it.take(HeaderLimit) },
                             description = description, onDescription = { description = it.take(DescriptionLimit) },
-                            modifier = Modifier.align(Alignment.BottomStart),
+                            modifier = Modifier.align(Alignment.BottomStart).onSizeChanged { coverTextHeight = it.height },
                         )
                     }
 
@@ -448,6 +458,7 @@ internal fun PostForm(
                         ExpandRow(
                             R.string.partner_section_details, stringResource(R.string.partner_row_optional),
                             open = openRow == "details", onToggle = { toggle("details") },
+                            gap = !ctaOpen,
                         ) {
                             if (type != null) PostDetails.Blocks(type, details) { key, value -> details[key] = value }
                     FormSection(stringResource(R.string.partner_showcase_card_showcase), stringResource(R.string.partner_showcase_card_optional)) {
@@ -570,8 +581,14 @@ private fun CoverField(value: String, onChange: (String) -> Unit, hint: Int, sty
 
 /** A row showing its current value; its choices open underneath it. */
 @Composable
-private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () -> Unit, icon: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().animateContentSize()) {
+private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () -> Unit, icon: (@Composable () -> Unit)? = null, gap: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    // animateContentSize clips to its bounds, so widen them to the screen edges first or the gray band gets cut off.
+    val fullWidth = Modifier.layout { measurable, constraints ->
+        val extra = 20.dp.roundToPx() * 2
+        val placeable = measurable.measure(constraints.offset(horizontal = extra))
+        layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+    }
+    Column(fullWidth.fillMaxWidth().animateContentSize().padding(horizontal = 20.dp)) {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -584,8 +601,12 @@ private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () ->
             )
             Icon(Icons.Outlined.KeyboardArrowDown, null, tint = PartnerColors.textSecondary, modifier = Modifier.rotate(if (open) 180f else 0f))
         }
-        if (open) content()
-        HorizontalDivider(color = PartnerColors.divider)
+        if (open) {
+            content()
+            if (gap) HomeSectionGap(Modifier.padding(top = 8.dp))
+        } else {
+            HorizontalDivider(color = PartnerColors.divider)
+        }
     }
 }
 
@@ -681,20 +702,30 @@ private fun EditPhotoPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
     )
 }
 
+/** The empty cover: thin lines split it into 9 cells, and a tap anywhere picks a photo. The lines fade out before the text. */
 @Composable
-private fun AddPhotoButton(onClick: () -> Unit) {
-    val onAccent = if (PartnerColors.isDark) AppPalette.OnAccent else Color.White
-    Row(
-        Modifier.clip(RoundedCornerShape(50)).background(PartnerColors.accent)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 22.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.AddPhotoAlternate, null, tint = onAccent, modifier = Modifier.size(22.dp))
-        Text(
-            stringResource(R.string.partner_showcase_card_photo_add), color = onAccent,
-            fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp),
-        )
-    }
+private fun PhotoGrid(textHeight: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val line = PartnerColors.textSecondary.copy(alpha = 0.4f)
+    val addPhoto = stringResource(R.string.partner_showcase_card_photo_add)
+    Box(
+        modifier
+            .clickable(role = Role.Button, onClickLabel = addPhoto, onClick = onClick)
+            .semantics { contentDescription = addPhoto }
+            .drawBehind {
+                // CoverText has 56dp of empty space above its first line; the lines fade out across it.
+                val fadeStart = (size.height - textHeight).coerceAtLeast(0f)
+                val brush = Brush.verticalGradient(
+                    listOf(line, Color.Transparent), startY = fadeStart, endY = fadeStart + 56.dp.toPx(),
+                )
+                val stroke = 1.dp.toPx()
+                for (i in 1..2) {
+                    val x = size.width * i / 3
+                    val y = size.height * i / 3
+                    drawLine(brush, Offset(x, 0f), Offset(x, size.height), stroke)
+                    drawLine(brush, Offset(0f, y), Offset(size.width, y), stroke)
+                }
+            },
+    )
 }
 
 /** Full-screen, uncropped view of the featured photo. Tap anywhere or press back to close. */
