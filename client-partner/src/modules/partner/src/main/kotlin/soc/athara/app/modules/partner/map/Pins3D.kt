@@ -204,9 +204,15 @@ object Detail {
     }
 
     /** Pins the user dropped (long-press). Drawn with the same 3D style, red frame; ids are "drop:<id>". */
-    fun setUserPins(pins: List<Pin>) {
+    fun setUserPins(pins: List<Pin>, style: Style?) {
         userPins = pins.map { PinSpec("drop:${it.id}", it.lat, it.lon, "drop", it.title, 1.15f, 0f) }
+        // Drawn right away: the refresh loop below can be busy downloading OSM tiles for a long time,
+        // which left a picked-up or moved pin showing at its old spot.
+        style?.let { showUserPins(it) }
     }
+
+    private fun showUserPins(style: Style) =
+        UserPinLayer.show(style, userPins.map { Triple(it.key, it.lat, it.lon) })
 
     /** Jeepney / tricycle / UV / terminal pins (see Transit). Pid is "transit:<osm id>"; prio 5 = never thinned out for POIs. */
     fun setTransitPins(list: List<Transit.Terminal>) {
@@ -277,11 +283,11 @@ object Detail {
                 it.addNumberProperty("prio", p.prio) // lower = placed first when pins crowd each other
             })
             style.getSourceAs<GeoJsonSource>(PinSymbols.SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(out))
-            UserPinLayer.show(style, userPins.map { Triple(it.key, it.lat, it.lon) })
+            showUserPins(style)
             pushedPinsKey = key
             android.util.Log.d(
                 "AtharaPins",
-                "build 8: dropped=${userPins.size} pushed=${out.size} zoom=$zoom source=${style.getSource(PinSymbols.SOURCE) != null} " +
+                "build 9: dropped=${userPins.size} pushed=${out.size} zoom=$zoom source=${style.getSource(PinSymbols.SOURCE) != null} " +
                     "layer=${style.getLayer(UserPinLayer.LAYER) != null} icon=${style.getImage("pin-drop") != null}",
             )
         }

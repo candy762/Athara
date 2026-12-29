@@ -554,7 +554,7 @@ internal fun MapScreen(post: PostMode? = null) {
                         if (held == null) {
                             addPin("Dropped pin", latLng.latitude, latLng.longitude)
                         } else {
-                            selected = null; place = null; pinDrag.undo = null
+                            selected = null; place = null
                             PinAnim.onTap(scope, m, null)
                             val tip = m.projection.toScreenLocation(LatLng(held.lat, held.lon))
                             pinDrag.start(
@@ -567,7 +567,6 @@ internal fun MapScreen(post: PostMode? = null) {
                                 if (i >= 0) {
                                     pins[i] = pins[i].copy(lat = to.latitude, lon = to.longitude)
                                     pinDrag.moved.add(held.id)
-                                    pinDrag.undo = held
                                     if (dropPin?.id == held.id) dropPin = pins[i]
                                 }
                             }
@@ -644,7 +643,7 @@ internal fun MapScreen(post: PostMode? = null) {
     LaunchedEffect(styleVersion, pins.toList(), zoomKey, pinDrag.pin) {
         val m = map ?: return@LaunchedEffect
         if (styleVersion == 0) return@LaunchedEffect
-        Detail.setUserPins(pins.filter { it.id != pinDrag.pin?.id }) // dropped pins use the same 3D pin as POIs
+        Detail.setUserPins(pins.filter { it.id != pinDrag.pin?.id }, m.style) // the held pin is drawn by DraggedPin instead
         Detail.request(scope, m, m.cameraPosition.zoom)
     }
 
@@ -1175,18 +1174,6 @@ internal fun MapScreen(post: PostMode? = null) {
         }
 
         DraggedPin(pinDrag)
-        if (fp.mode == FpMode.Off && pinDrag.pin == null) {
-            val above = if (dropPin != null) with(androidx.compose.ui.platform.LocalDensity.current) { dropBarPx.toDp() } + 24.dp else 24.dp
-            PinMovedBar(
-                pinDrag,
-                onUndo = { before ->
-                    val i = pins.indexOfFirst { it.id == before.id }
-                    if (i >= 0) { pins[i] = before; if (dropPin?.id == before.id) dropPin = before }
-                },
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = above),
-            )
-        }
-
         // ---- "Dropped pin" sheet (right after the pin button dropped a pin); hidden while a pin is held
         if (dropPin != null && fp.mode == FpMode.Off && pinDrag.pin == null) {
             BackHandler { dropPin = null }

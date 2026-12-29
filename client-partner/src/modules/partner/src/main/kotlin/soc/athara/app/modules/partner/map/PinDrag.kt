@@ -27,7 +27,6 @@ class PinDragState {
         private set
     var tip by mutableStateOf(Offset.Zero) // screen px of the spot the pin will land on
         private set
-    var undo by mutableStateOf<Pin?>(null) // the pin as it was before the last move
     val moved = mutableSetOf<Long>()       // moved by hand: GPS refinement must leave these alone
 
     private var finger = Offset.Zero
@@ -82,20 +81,5 @@ internal fun DraggedPin(state: PinDragState) {
                 with(density) { IntOffset((state.tip.x - w.toPx() / 2).roundToInt(), (state.tip.y - h.toPx() - lift.toPx()).roundToInt()) }
             }.size(w, h),
         )
-    }
-}
-
-/** "Pin moved / Undo", offered for 5 seconds. */
-@Composable
-internal fun PinMovedBar(state: PinDragState, onUndo: (Pin) -> Unit, modifier: Modifier = Modifier) {
-    val before = state.undo ?: return
-    LaunchedEffect(before) { kotlinx.coroutines.delay(5000); state.undo = null }
-    Surface(modifier, shape = CircleShape, color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 6.dp) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Pin moved", color = MaterialTheme.colorScheme.inverseOnSurface)
-            TextButton({ state.undo = null; onUndo(before) }) {
-                Text("Undo", color = MaterialTheme.colorScheme.inversePrimary)
-            }
-        }
     }
 }
