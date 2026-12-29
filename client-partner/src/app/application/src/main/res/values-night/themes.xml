@@ -3,7 +3,7 @@
     <style name="Theme.Test" parent="android:Theme.Material.NoActionBar" />
 
     <style name="Theme.Test.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#101828</item>
+        <item name="windowSplashScreenBackground">#121212</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
         <item name="postSplashScreenTheme">@style/Theme.Test</item>
     </style>

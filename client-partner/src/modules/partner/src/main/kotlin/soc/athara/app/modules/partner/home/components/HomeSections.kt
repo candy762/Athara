@@ -250,16 +250,17 @@ internal fun PartnerActionButton(icon: Painter, label: String, onClick: () -> Un
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painterResource(if (AppPalette.dark) R.drawable.partner_create_post_bg_dark else R.drawable.partner_create_post_bg), contentDescription = null,
-            contentScale = if (AppPalette.dark) ContentScale.FillBounds else ContentScale.Crop, modifier = Modifier.matchParentSize(),
+            painterResource(R.drawable.partner_create_post_bg), contentDescription = null,
+            contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize(),
         )
+        val content = themed(Color.White, AppPalette.Soft)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                icon, contentDescription = null, tint = Color.White,
+                icon, contentDescription = null, tint = content,
                 modifier = Modifier.padding(end = 8.dp).size(CreatePostContentSize),
             )
             Text(
-                label, color = Color.White,
+                label, color = content,
                 fontFamily = CreatePostFont, fontWeight = FontWeight.Black,
                 fontSize = with(LocalDensity.current) { CreatePostContentSize.toSp() }, maxLines = 1,
             )
@@ -293,8 +294,8 @@ private fun QuickAction(@DrawableRes icon: Int, label: String, onClick: () -> Un
                     drawContent()
                     drawRect(
                         if (AppPalette.dark) {
-                            // Lime holds past the middle so the #101828 end doesn't vanish into the background.
-                            Brush.linearGradient(0f to AppPalette.Lime, 0.5f to AppPalette.Lime, 1f to AppPalette.OnLime, start = Offset.Zero, end = Offset(size.width, size.height))
+                            // The accent holds past the middle so the darker end stays visible on the charcoal.
+                            Brush.linearGradient(0f to AppPalette.Accent, 0.5f to AppPalette.Accent, 1f to Color(0xFF2F7D73), start = Offset.Zero, end = Offset(size.width, size.height))
                         } else {
                             Brush.linearGradient(listOf(QuickActionDeepTeal, Color.Black), start = Offset.Zero, end = Offset(size.width, size.height))
                         },

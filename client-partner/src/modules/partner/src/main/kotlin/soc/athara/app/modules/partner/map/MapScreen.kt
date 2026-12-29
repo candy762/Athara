@@ -321,7 +321,7 @@ private fun List<Pin>.toCollection(zoom: Double): FeatureCollection {
     return FeatureCollection.fromFeatures(flatMap {
         listOf(
             part(it, half = 2.0, base = 0.0, top = 30.5, color = "#424242"),   // pole (pokes into the head: no coplanar faces)
-            part(it, half = 8.0, base = 30.0, top = 55.0, color = "#BFFF3A"),  // head
+            part(it, half = 8.0, base = 30.0, top = 55.0, color = if (soc.athara.app.shared.designsystem.AppPalette.dark) "#5CC7B8" else "#BFFF3A"),  // head
         )
     })
 }
@@ -1140,11 +1140,11 @@ internal fun MapScreen(post: PostMode? = null) {
                     }
                 },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 48.dp),
-                containerColor = if (fpActive) themed(androidx.compose.ui.graphics.Color.Black, AppPalette.Lime) else themed(androidx.compose.ui.graphics.Color.White, AppPalette.Card),
-                contentColor = if (fpActive) themed(androidx.compose.ui.graphics.Color.White, AppPalette.OnLime) else themed(androidx.compose.ui.graphics.Color.Black, AppPalette.Text),
+                containerColor = if (fpActive) themed(androidx.compose.ui.graphics.Color.Black, AppPalette.Accent) else themed(androidx.compose.ui.graphics.Color.White, AppPalette.Card),
+                contentColor = if (fpActive) themed(androidx.compose.ui.graphics.Color.White, AppPalette.OnAccent) else themed(androidx.compose.ui.graphics.Color.Black, AppPalette.Text),
             ) {
                 if (gettingFix) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = themed(androidx.compose.ui.graphics.Color.White, AppPalette.OnLime), strokeWidth = 2.5.dp)
+                    CircularProgressIndicator(Modifier.size(24.dp), color = themed(androidx.compose.ui.graphics.Color.White, AppPalette.OnAccent), strokeWidth = 2.5.dp)
                 } else {
                     Icon(
                         painterResource(R.drawable.ic_map_pin),

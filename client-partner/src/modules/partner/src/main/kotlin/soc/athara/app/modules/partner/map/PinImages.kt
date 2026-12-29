@@ -28,7 +28,7 @@ object PinCats {
     /** Colour for a pin's name on the map. Lime text is unreadable on the light map, so it darkens there. */
     fun labelColor(cat: String): String {
         val hex = COLOR[cat] ?: DEFAULT
-        return if (hex == LIME && !soc.athara.app.shared.designsystem.AppPalette.dark) "#3F6212" else hex
+        return if (hex != LIME) hex else if (soc.athara.app.shared.designsystem.AppPalette.dark) "#5CC7B8" else "#3F6212"
     }
 
     val COLOR = linkedMapOf(
@@ -274,7 +274,7 @@ object PinSymbols {
             textOffset(arrayOf(0f, 0.15f)),
             textOptional(true),
             textColor(Expression.toColor(Expression.get("color"))),
-            textHaloColor(if (soc.athara.app.shared.designsystem.AppPalette.dark) Color.parseColor("#101828") else Color.WHITE),
+            textHaloColor(if (soc.athara.app.shared.designsystem.AppPalette.dark) Color.parseColor("#121212") else Color.WHITE),
             textHaloWidth(1.6f),
         )
 
@@ -347,7 +347,7 @@ object PoiPins {
             iconAnchor(Property.ICON_ANCHOR_BOTTOM), // the tip sits on the place; the name stays just below it
             iconSize(PinSymbols.sizeBase()),
             textColor(color),
-            textHaloColor(if (soc.athara.app.shared.designsystem.AppPalette.dark) Color.parseColor("#101828") else Color.WHITE),
+            textHaloColor(if (soc.athara.app.shared.designsystem.AppPalette.dark) Color.parseColor("#121212") else Color.WHITE),
             textHaloWidth(1.6f),
         )
     }

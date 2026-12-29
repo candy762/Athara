@@ -903,7 +903,7 @@ fun FootprintToolbar(ed: FootprintEditor, onStartWalk: () -> Unit, modifier: Mod
 
     // Blue (#1976D2) instead of the purple / wallpaper-derived primary, for everything inside this sheet.
     val scheme = MaterialTheme.colorScheme.copy(
-        primary = FpBlue, onPrimary = themed(Color.White, AppPalette.OnLime),
+        primary = FpBlue, onPrimary = themed(Color.White, AppPalette.OnAccent),
         primaryContainer = FpBlueTint, onPrimaryContainer = FpBlueDeep,
         secondaryContainer = FpBlueTint, onSecondaryContainer = FpBlueDeep,
     )

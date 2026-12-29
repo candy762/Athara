@@ -288,7 +288,7 @@ fun FilterBar(ui: FilterUi, onChange: () -> Unit, modifier: Modifier = Modifier)
 
 @Composable
 private fun FilterPill(text: String, icon: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val fg = if (selected) themed(Color.White, AppPalette.OnLime) else themed(Color(0xFF1F2937), AppPalette.Text)
+    val fg = if (selected) themed(Color.White, AppPalette.OnAccent) else themed(Color(0xFF1F2937), AppPalette.Text)
     Surface(
         modifier = modifier,
         shape = CircleShape,

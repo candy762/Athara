@@ -75,7 +75,7 @@ internal fun StepProgressBar(
     modifier: Modifier = Modifier,
     totalSteps: Int = SIGN_UP_TOTAL_STEPS,
 ) {
-    val active = themed(colorResource(DsR.color.designsystem_primary), AppPalette.Lime)
+    val active = themed(colorResource(DsR.color.designsystem_primary), AppPalette.Accent)
     val inactive = themed(colorResource(R.color.authentication_progress_inactive), AppPalette.Raised)
 
     
@@ -166,7 +166,7 @@ internal fun StepProgressBar(
                 cornerRadius = CornerRadius(s * 0.28f),
             )
             
-            drawCircle(themed(Color.White, AppPalette.OnLime), radius = s * 0.09f, center = Offset(cx + s * 0.2f, cy - s * 0.2f))
+            drawCircle(themed(Color.White, AppPalette.OnAccent), radius = s * 0.09f, center = Offset(cx + s * 0.2f, cy - s * 0.2f))
         }
     }
 }

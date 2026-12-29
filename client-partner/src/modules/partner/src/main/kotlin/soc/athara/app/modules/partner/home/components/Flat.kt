@@ -28,10 +28,10 @@ internal fun formAccent(): Color = PartnerColors.accent
 internal fun Modifier.flat(radius: Dp, selected: Boolean = false, solid: Boolean = false): Modifier = composed {
     val shape = RoundedCornerShape(radius)
     val filled = selected && solid
-    background(if (filled) AppPalette.Lime else MaterialTheme.colorScheme.background, shape)
+    background(if (filled) AppPalette.Accent else MaterialTheme.colorScheme.background, shape)
         .border(
             if (selected) 2.dp else 1.dp,
-            if (filled) AppPalette.Lime else if (selected) formAccent() else PartnerColors.divider,
+            if (filled) AppPalette.Accent else if (selected) formAccent() else PartnerColors.divider,
             shape,
         )
 }

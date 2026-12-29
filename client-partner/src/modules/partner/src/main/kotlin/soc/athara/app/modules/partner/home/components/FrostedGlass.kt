@@ -58,9 +58,9 @@ private val MilkySpec = GlassSpec(
     fallback = Color.White.copy(alpha = 0.80f),
 )
 private val CoolGraySpec = GlassSpec(
-    base = Color(0xFF1D2939), veil = Color(0xFFC9D6E0).copy(alpha = 0.16f), desaturate = 0.35f, blur = 36.dp,
-    noise = 0.025f, topGlow = 0.10f, edgeGlow = 0.05f, cool = Color(0xFF8FB0CC).copy(alpha = 0.10f),
-    fallback = Color(0xFF1D2939).copy(alpha = 0.88f),
+    base = Color(0xFF1E1E1E), veil = Color(0xFFD6D6D6).copy(alpha = 0.16f), desaturate = 0.35f, blur = 36.dp,
+    noise = 0.025f, topGlow = 0.10f, edgeGlow = 0.05f, cool = Color(0xFF8A8A8A).copy(alpha = 0.10f),
+    fallback = Color(0xFF1E1E1E).copy(alpha = 0.88f),
 )
 private val MilkyBlackSpec = GlassSpec(
     base = Color.Black, veil = Color.Black.copy(alpha = 0.55f), desaturate = 0.30f, blur = 32.dp,
@@ -113,7 +113,7 @@ internal fun Modifier.frostedGlass(hazeState: HazeState?, shape: Shape, tone: Gl
 @Composable
 internal fun Modifier.neoShadow(cornerRadius: Dp? = null): Modifier {
     val dark = PartnerColors.isDark
-    val lit = if (dark) Color(0xFFA9BAC7).copy(alpha = 0.10f) else Color.White.copy(alpha = 0.90f)
+    val lit = if (dark) Color(0xFFB5B5B5).copy(alpha = 0.10f) else Color.White.copy(alpha = 0.90f)
     val shade = if (dark) Color.Black.copy(alpha = 0.55f) else Color(0xFF5E7083).copy(alpha = 0.30f)
     return drawBehind {
         val r = cornerRadius?.toPx() ?: (min(size.width, size.height) / 2f)

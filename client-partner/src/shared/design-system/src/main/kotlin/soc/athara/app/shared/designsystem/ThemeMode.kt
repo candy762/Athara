@@ -54,28 +54,28 @@ object AppPalette {
     /** Set by the theme composables; snapshot state, so draw lambdas and getters update too. */
     var dark by mutableStateOf(false)
 
-    val Lime = Color(0xFFBFFF3A)
-    val OnLime = Color(0xFF101828)
-    val LimeContainer = Color(0xFF344739)
-    val Base = Color(0xFF101828)
-    val Card = Color(0xFF1D2939)
-    val Raised = Color(0xFF344054)
-    val Text = Color(0xFFF2F4F7)
-    val Soft = Color(0xFFD0D5DD)
-    val Muted = Color(0xFF98A2B3)
-    val Outline = Color(0xFF667085)
+    val Accent = Color(0xFF5CC7B8)
+    val OnAccent = Color(0xFF00201C)
+    val AccentContainer = Color(0xFF17403A)
+    val Base = Color(0xFF121212)
+    val Card = Color(0xFF1E1E1E)
+    val Raised = Color(0xFF2C2C2C)
+    val Text = Color(0xFFE3E3E3)
+    val Soft = Color(0xFFC7C7C7)
+    val Muted = Color(0xFF9E9E9E)
+    val Outline = Color(0xFF707070)
     // Status hues, softened for dark surfaces.
-    val Error = Color(0xFFF97066)
-    val ErrorContainer = Color(0xFF3A1F24)
-    val Heart = Color(0xFFFF7A93)
-    val Success = Color(0xFF47CD89)
-    val Warning = Color(0xFFFDB022)
-    val Rating = Color(0xFFF2C14B)
-    val Orange = Color(0xFFFF9F5A)
-    val Blue = Color(0xFF6EA8FE)
-    val BlueFill = Color(0xFF528BFF)
-    val BlueContainer = Color(0xFF1F3352)
-    val OnBlueContainer = Color(0xFFB2CCFF)
+    val Error = Color(0xFFF2A19B)
+    val ErrorContainer = Color(0xFF3B2220)
+    val Heart = Color(0xFFF59BAD)
+    val Success = Color(0xFF7FCF9F)
+    val Warning = Color(0xFFE8BC6A)
+    val Rating = Color(0xFFE6C168)
+    val Orange = Color(0xFFEBAA7C)
+    val Blue = Color(0xFF9DBDF0)
+    val BlueFill = Color(0xFF8FB2EE)
+    val BlueContainer = Color(0xFF22304A)
+    val OnBlueContainer = Color(0xFFC5D8F8)
 }
 
 /** [light] in light mode (unchanged), [night] in dark mode. */
@@ -83,11 +83,11 @@ fun themed(light: Color, night: Color): Color = if (AppPalette.dark) night else 
 
 val AppDarkColors = with(AppPalette) {
     darkColorScheme(
-        primary = Lime, onPrimary = OnLime,
-        primaryContainer = LimeContainer, onPrimaryContainer = Text,
-        secondary = Lime, onSecondary = OnLime,
-        secondaryContainer = LimeContainer, onSecondaryContainer = Text,
-        tertiary = Blue, onTertiary = OnLime,
+        primary = Accent, onPrimary = OnAccent,
+        primaryContainer = AccentContainer, onPrimaryContainer = Text,
+        secondary = Accent, onSecondary = OnAccent,
+        secondaryContainer = AccentContainer, onSecondaryContainer = Text,
+        tertiary = Blue, onTertiary = OnAccent,
         background = Base, onBackground = Text,
         surface = Base, onSurface = Text,
         surfaceVariant = Raised, onSurfaceVariant = Soft,
@@ -96,7 +96,7 @@ val AppDarkColors = with(AppPalette) {
         surfaceContainerHighest = Raised,
         surfaceTint = Color.Transparent,
         outline = Outline, outlineVariant = Raised,
-        error = Error, onError = OnLime,
+        error = Error, onError = OnAccent,
         errorContainer = ErrorContainer, onErrorContainer = Text,
         inverseSurface = Text, inverseOnSurface = Base,
     )

@@ -197,8 +197,8 @@ private fun DestCard(dest: CtaDest, selected: Boolean, modifier: Modifier, onCli
             .clickable(role = Role.RadioButton, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(dest.icon, null, tint = if (selected) AppPalette.OnLime else PartnerColors.textPrimary, modifier = Modifier.size(20.dp))
-        Text(stringResource(dest.label), color = if (selected) AppPalette.OnLime else PartnerColors.textPrimary, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp), maxLines = 1)
+        Icon(dest.icon, null, tint = if (selected) AppPalette.OnAccent else PartnerColors.textPrimary, modifier = Modifier.size(20.dp))
+        Text(stringResource(dest.label), color = if (selected) AppPalette.OnAccent else PartnerColors.textPrimary, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp), maxLines = 1)
     }
 }
 
@@ -213,7 +213,7 @@ private fun IconTile(selected: Boolean, description: String, onClick: () -> Unit
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides if (selected) AppPalette.OnLime else formAccent(),
+            androidx.compose.material3.LocalContentColor provides if (selected) AppPalette.OnAccent else formAccent(),
         ) { content() }
     }
 }
@@ -241,7 +241,7 @@ private fun CtaTextOptions(options: List<CtaOption>) {
                 Modifier.flat(8.dp, selected = o.selected, solid = true).clip(shape)
                     .clickable(role = Role.Button, onClick = o.onClick).padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Text(o.text, color = if (o.selected) AppPalette.OnLime else formAccent(), fontSize = 14.sp, fontWeight = if (o.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                Text(o.text, color = if (o.selected) AppPalette.OnAccent else formAccent(), fontSize = 14.sp, fontWeight = if (o.selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             }
         }
     }
@@ -256,5 +256,5 @@ private fun BrowserPill(text: String, on: Boolean, onToggle: () -> Unit) {
             .clickable(role = Role.Switch, onClick = onToggle).semantics { stateDescription = if (on) "On" else "Off" }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = if (on) AppPalette.OnLime else formAccent(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(text, color = if (on) AppPalette.OnAccent else formAccent(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }

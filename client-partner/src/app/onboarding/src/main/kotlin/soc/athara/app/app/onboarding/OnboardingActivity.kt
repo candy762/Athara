@@ -219,7 +219,7 @@ private fun DrawScope.drawRoller(distance: Float, lift: Float, color: Color) {
             cornerRadius = CornerRadius(s * 0.28f),
         )
         
-        drawCircle(themed(Color.White, AppPalette.OnLime), radius = s * 0.09f, center = Offset(cx + s * 0.2f, cy - s * 0.2f))
+        drawCircle(themed(Color.White, AppPalette.OnAccent), radius = s * 0.09f, center = Offset(cx + s * 0.2f, cy - s * 0.2f))
     }
 }
 

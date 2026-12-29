@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Onboarding" parent="android:Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowBackground">#101828</item>
+        <item name="android:windowBackground">#121212</item>
     </style>
 </resources>

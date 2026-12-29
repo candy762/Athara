@@ -406,7 +406,7 @@ internal fun ShowcaseListScreen(
         ) {
             Text(stringResource(R.string.partner_showcase_card_deleted), color = Color.White, fontSize = 14.sp)
             TextButton(onClick = undoDelete) {
-                Text(stringResource(R.string.partner_showcase_card_undo), color = themed(Color(0xFF8AB4F8), AppPalette.Lime), fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.partner_showcase_card_undo), color = themed(Color(0xFF8AB4F8), AppPalette.Accent), fontWeight = FontWeight.Bold)
             }
         }
     }

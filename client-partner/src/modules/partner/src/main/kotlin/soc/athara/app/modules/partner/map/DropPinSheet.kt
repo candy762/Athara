@@ -94,11 +94,11 @@ fun DropPinSheet(
 @Composable
 private fun PinCard(icon: Painter, title: String, hint: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(16.dp)
-    val ink = if (selected) AppPalette.OnLime else PartnerColors.textPrimary
+    val ink = if (selected) AppPalette.OnAccent else PartnerColors.textPrimary
     Column(
         modifier.clip(shape)
-            .background(if (selected) AppPalette.Lime else Color.Transparent)
-            .border(1.dp, if (selected) AppPalette.Lime else PartnerColors.divider, shape)
+            .background(if (selected) AppPalette.Accent else Color.Transparent)
+            .border(1.dp, if (selected) AppPalette.Accent else PartnerColors.divider, shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(16.dp),
     ) {
@@ -106,6 +106,6 @@ private fun PinCard(icon: Painter, title: String, hint: String, selected: Boolea
         Spacer(Modifier.height(12.dp))
         Text(title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
-        Text(hint, color = if (selected) AppPalette.OnLime else PartnerColors.textSecondary, fontSize = 13.sp)
+        Text(hint, color = if (selected) AppPalette.OnAccent else PartnerColors.textSecondary, fontSize = 13.sp)
     }
 }

@@ -139,6 +139,6 @@ private fun DrawScope.drawRoller(cx: Float, roadY: Float, angle: Float, size: Fl
             cornerRadius = CornerRadius(size * 0.28f),
         )
         
-        drawCircle(themed(Color.White, AppPalette.OnLime), radius = size * 0.09f, center = Offset(cx + size * 0.2f, cy - size * 0.2f))
+        drawCircle(themed(Color.White, AppPalette.OnAccent), radius = size * 0.09f, center = Offset(cx + size * 0.2f, cy - size * 0.2f))
     }
 }

@@ -24,10 +24,10 @@ internal object PartnerColors {
     val textSecondary: Color @Composable get() = if (isDark) AppPalette.Muted else TextSecondary
     val surfaceMuted: Color @Composable get() = if (isDark) AppPalette.Raised else SurfaceMuted
     val divider: Color @Composable get() = if (isDark) AppPalette.Raised else Divider
-    val tealLight: Color @Composable get() = if (isDark) AppPalette.LimeContainer else TealLight
-    val tealMid: Color @Composable get() = if (isDark) AppPalette.LimeContainer else Color(0xFFBFDCD7)
+    val tealLight: Color @Composable get() = if (isDark) AppPalette.AccentContainer else TealLight
+    val tealMid: Color @Composable get() = if (isDark) AppPalette.AccentContainer else Color(0xFFBFDCD7)
     
-    val accent: Color @Composable get() = if (isDark) AppPalette.Lime else Teal
+    val accent: Color @Composable get() = if (isDark) AppPalette.Accent else Teal
     val taupe: Color @Composable get() = if (isDark) Color(0xFFCDB9A6) else Color(0xFF8F7A68)
     
     val performanceSurface: Color @Composable get() = if (isDark) AppPalette.Card else Color(0xFFECE7E2)
@@ -36,9 +36,9 @@ internal object PartnerColors {
     
     val cardSurface: Color @Composable get() = if (isDark) AppPalette.Card else Color.White
     
-    val actionButton: Color @Composable get() = if (isDark) AppPalette.Lime else Color(0xFF1B1B1B)
+    val actionButton: Color @Composable get() = if (isDark) AppPalette.Accent else Color(0xFF1B1B1B)
     
-    val paymentIconTeal: Color get() = themed(Color(0xFF0E6E64), AppPalette.Lime)
+    val paymentIconTeal: Color get() = themed(Color(0xFF0E6E64), AppPalette.Accent)
     val paymentIconOrange: Color get() = themed(Color(0xFFC65A11), AppPalette.Orange)
     val navGlass: Color @Composable get() = if (isDark) AppPalette.Card else Color.White
 }

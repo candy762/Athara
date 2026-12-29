@@ -477,7 +477,7 @@ internal fun PostForm(
                                         val hold = if (AppPalette.dark) 0.5f else 0f
                                         drawRect(
                                             Brush.linearGradient(
-                                                0f to AppPalette.Lime, hold to AppPalette.Lime, 1f to AppPalette.OnLime,
+                                                0f to AppPalette.Accent, hold to AppPalette.Accent, 1f to AppPalette.OnAccent,
                                                 start = Offset.Zero, end = Offset(size.width, size.height),
                                             ),
                                             blendMode = BlendMode.SrcIn,
@@ -634,7 +634,7 @@ private fun DeleteButton(label: String, onClick: () -> Unit, modifier: Modifier 
 
 @Composable
 private fun PublishButton(label: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val onAccent = if (PartnerColors.isDark) AppPalette.OnLime else Color.White
+    val onAccent = if (PartnerColors.isDark) AppPalette.OnAccent else Color.White
     Box(
         modifier.clip(RoundedCornerShape(16.dp))
             .background(PartnerColors.accent.copy(alpha = if (enabled) 1f else 0.35f))
@@ -665,7 +665,7 @@ private fun BottomBar(draftEnabled: Boolean, publishEnabled: Boolean, onDraft: (
         ) {
             Text(
                 stringResource(R.string.partner_add_post_publish), fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                color = if (PartnerColors.isDark) AppPalette.OnLime else Color.White,
+                color = if (PartnerColors.isDark) AppPalette.OnAccent else Color.White,
             )
         }
     }
@@ -683,7 +683,7 @@ private fun EditPhotoPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 private fun AddPhotoButton(onClick: () -> Unit) {
-    val onAccent = if (PartnerColors.isDark) AppPalette.OnLime else Color.White
+    val onAccent = if (PartnerColors.isDark) AppPalette.OnAccent else Color.White
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(PartnerColors.accent)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 22.dp, vertical = 12.dp),
@@ -760,16 +760,16 @@ private fun CategoryCard(category: ShowcaseCardCategory, selected: Boolean, onCl
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier.clip(shape)
-            .background(if (selected) AppPalette.Lime else Color.Transparent)
-            .border(1.dp, if (selected) AppPalette.Lime else PartnerColors.divider, shape)
+            .background(if (selected) AppPalette.Accent else Color.Transparent)
+            .border(1.dp, if (selected) AppPalette.Accent else PartnerColors.divider, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(16.dp),
     ) {
-        Text(category.glyph, color = if (selected) AppPalette.OnLime else PartnerColors.textPrimary, fontSize = 22.sp)
+        Text(category.glyph, color = if (selected) AppPalette.OnAccent else PartnerColors.textPrimary, fontSize = 22.sp)
         Spacer(Modifier.height(12.dp))
-        Text(stringResource(category.label), color = if (selected) AppPalette.OnLime else PartnerColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(category.label), color = if (selected) AppPalette.OnAccent else PartnerColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
-        Text(stringResource(category.hint), color = if (selected) AppPalette.OnLime else PartnerColors.textSecondary, fontSize = 13.sp)
+        Text(stringResource(category.hint), color = if (selected) AppPalette.OnAccent else PartnerColors.textSecondary, fontSize = 13.sp)
     }
 }
 

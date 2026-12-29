@@ -108,7 +108,7 @@ private const val MaxCardPhotos = 7
 private const val MaxNewPhotos = 50
 private val DotSize = 10.dp
 private val SideDotSize = 6.dp
-private val DotOn: Color get() = themed(Color.Black, AppPalette.Lime)
+private val DotOn: Color get() = themed(Color.Black, AppPalette.Accent)
 private val DotOff: Color get() = themed(Color(0xFFC4C7C9), AppPalette.Outline)
 
 internal class NewShowcaseCardDraft(

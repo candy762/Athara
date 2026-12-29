@@ -211,12 +211,12 @@ internal fun CtaButton(
     val shape = RoundedCornerShape(26.dp)
     val icon = ctaIcon(iconKey)
     Row(
-        modifier.fillMaxWidth().height(52.dp).clip(shape).background(themed(soc.athara.app.shared.designsystem.theme.Teal, AppPalette.Lime))
+        modifier.fillMaxWidth().height(52.dp).clip(shape).background(themed(soc.athara.app.shared.designsystem.theme.Teal, AppPalette.Accent))
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = themed(Color.White, AppPalette.OnLime), modifier = Modifier.padding(end = 8.dp).size(20.dp))
-        Text(label, color = themed(Color.White, AppPalette.OnLime), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (icon != null) Icon(icon, contentDescription = null, tint = themed(Color.White, AppPalette.OnAccent), modifier = Modifier.padding(end = 8.dp).size(20.dp))
+        Text(label, color = themed(Color.White, AppPalette.OnAccent), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

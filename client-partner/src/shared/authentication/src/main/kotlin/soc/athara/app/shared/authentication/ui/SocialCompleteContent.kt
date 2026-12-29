@@ -64,7 +64,7 @@ internal fun ColumnScope.SocialCompleteContent(
     
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = themed(Color.White, AppPalette.OnLime),
+        color = themed(Color.White, AppPalette.OnAccent),
         shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {

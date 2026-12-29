@@ -277,8 +277,8 @@ internal fun BleCollector(
         Surface(
             modifier = pillModifier,
             shape = CircleShape,
-            color = themed(Teal, AppPalette.Lime),
-            contentColor = themed(Color.White, AppPalette.OnLime),
+            color = themed(Teal, AppPalette.Accent),
+            contentColor = themed(Color.White, AppPalette.OnAccent),
             shadowElevation = 6.dp,
         ) {
             Row(
@@ -287,7 +287,7 @@ internal fun BleCollector(
             ) {
                 Text(stringResource(hint ?: R.string.partner_ble_ready), style = MaterialTheme.typography.labelLarge)
                 IconButton(onClick = { setScanning(false) }) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.partner_pay_stop), tint = themed(Color.White, AppPalette.OnLime))
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.partner_pay_stop), tint = themed(Color.White, AppPalette.OnAccent))
                 }
             }
         }
@@ -425,7 +425,7 @@ internal fun BleCollector(
                         modifier = Modifier.size(72.dp).clip(CircleShape).background(SuccessGreen),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = themed(Color.White, AppPalette.OnLime), modifier = Modifier.size(44.dp))
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = themed(Color.White, AppPalette.OnAccent), modifier = Modifier.size(44.dp))
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(formatBlePeso(s.intent.amountMinor), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)

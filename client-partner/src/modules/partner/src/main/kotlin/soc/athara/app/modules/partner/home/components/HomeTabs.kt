@@ -42,10 +42,10 @@ internal fun PartnerPaymentButton(
     icon: Painter,
     contentDescription: String,
     modifier: Modifier = Modifier,
-    container: Modifier = Modifier.background(themed(Teal, AppPalette.Lime)),
+    container: Modifier = Modifier.background(themed(Teal, AppPalette.Accent)),
     iconSize: androidx.compose.ui.unit.Dp = 36.dp,
     
-    tint: Color? = themed(Color.White, AppPalette.OnLime),
+    tint: Color? = themed(Color.White, AppPalette.OnAccent),
     
     iconBrush: Brush? = null,
 ) {
