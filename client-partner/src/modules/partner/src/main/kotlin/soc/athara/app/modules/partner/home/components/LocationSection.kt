@@ -26,7 +26,8 @@ internal fun LocationSection(
     onPlacesChange: (List<PostPlace>) -> Unit,
     onOpenMap: () -> Unit,
 ) {
-    val kind = details["locationType"] ?: "one"
+    val allowed = PostDetails.locationKinds(type)
+    val kind = details["locationType"]?.takeIf { it in allowed } ?: "one"
     LocationPicker(
         place = places.firstOrNull(),
         plainText = plainText,
@@ -45,6 +46,7 @@ internal fun LocationSection(
     } else {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("one" to R.string.partner_pin_one, "branches" to R.string.partner_pin_branches, "route" to R.string.partner_pin_route)
+            .filter { it.first in allowed }
             .forEach { (key, label) ->
                 FilterChip(selected = kind == key, onClick = { details["locationType"] = key }, label = { Text(stringResource(label)) })
             }

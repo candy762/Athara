@@ -286,7 +286,7 @@ internal fun PostForm(
     }
     val imageOnly = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
 
-    val valid = type != null && (places.isNotEmpty() || !PostDetails.pinRequired(type, details)) && description.isNotBlank() && imagePath != null && importing == 0 &&
+    val valid = type != null && (places.isNotEmpty() || !PostDetails.pinRequired(type, details)) && description.isNotBlank() && PostDetails.missing(type, details).isEmpty() && imagePath != null && importing == 0 &&
         (!ctaOpen || cta.isValid)
 
     
@@ -456,12 +456,22 @@ internal fun PostForm(
                         }
 
                         ExpandRow(
-                            R.string.partner_section_details, stringResource(R.string.partner_row_optional),
+                            R.string.partner_section_details, PostDetails.missing(type, details).size.let { n -> if (n > 0) stringResource(R.string.pf_needed, n) else stringResource(R.string.partner_row_optional) },
                             open = openRow == "details", onToggle = { toggle("details") },
-                            gap = !ctaOpen,
                         ) {
-                            if (type != null) PostDetails.Blocks(type, details) { key, value -> details[key] = value }
-                    FormSection(stringResource(R.string.partner_showcase_card_showcase), stringResource(R.string.partner_showcase_card_optional)) {
+                            PostDetails.Blocks(type, details) { key, value -> details[key] = value }
+                        }
+
+                    FormSection(stringResource(when (type) {
+                        "FOOD_DRINKS" -> R.string.pf_showcase_food
+                        "ACCOMMODATIONS" -> R.string.pf_showcase_stay
+                        "ACTIVITIES" -> R.string.pf_showcase_activities
+                        "EVENTS" -> R.string.pf_showcase_events
+                        "PLACES" -> R.string.pf_showcase_places
+                        "LOCAL_PRODUCTS" -> R.string.pf_showcase_products
+                        "LOCAL_SERVICES" -> R.string.pf_showcase_services
+                        else -> R.string.partner_showcase_card_showcase
+                    }), stringResource(R.string.partner_showcase_card_optional)) {
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -501,11 +511,15 @@ internal fun PostForm(
                             stringResource(R.string.partner_showcase_card_cta_desc), color = PartnerColors.textSecondary,
                             fontSize = 14.sp, modifier = Modifier.padding(bottom = 12.dp),
                         )
-                        CtaEditor(cta)
+                        // A button already filled in stays selectable; an unfit empty one moves to the first that fits.
+                        val fit = ctaDestinations(type, details)
+                        val shown = if (cta.dest !in fit && cta.value.isNotBlank()) fit + cta.dest else fit
+                        LaunchedEffect(shown) {
+                            if (cta.dest !in shown) cta.pick(shown.first(), context.getString(ctaSuggestions(type, shown.first()).first()))
+                        }
+                        CtaEditor(cta, type, shown)
                         Spacer(Modifier.height(16.dp))
                     }
-
-                        }
                     }
                     if (onDelete != null) {
                         DeleteButton(

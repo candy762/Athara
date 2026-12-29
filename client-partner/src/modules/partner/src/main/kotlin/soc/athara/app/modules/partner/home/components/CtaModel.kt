@@ -220,3 +220,33 @@ internal fun CtaButton(
         Text(label, color = themed(Color.White, AppPalette.OnAccent), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/** Buttons that make sense for a category. */
+internal fun ctaDestinations(type: String?, details: Map<String, String>): List<CtaDest> =
+    when (type) {
+        "FOOD_DRINKS" -> listOf(CtaDest.Call, CtaDest.WhatsApp, CtaDest.Directions, CtaDest.Web, CtaDest.InApp)
+        "ACCOMMODATIONS", "ACTIVITIES" -> listOf(CtaDest.Call, CtaDest.WhatsApp, CtaDest.Email, CtaDest.Web, CtaDest.InApp)
+        "EVENTS" -> listOfNotNull(CtaDest.Web, CtaDest.Directions.takeIf { details["online"] != "1" }, CtaDest.Email, CtaDest.Call)
+        "PLACES" -> listOf(CtaDest.Directions, CtaDest.Web, CtaDest.Call)
+        "LOCAL_PRODUCTS" -> listOfNotNull(
+            CtaDest.WhatsApp, CtaDest.Call, CtaDest.Email, CtaDest.Web,
+            CtaDest.Directions.takeIf { details["fulfil"] != "Delivery" },
+        )
+        "LOCAL_SERVICES" -> listOf(CtaDest.Call, CtaDest.WhatsApp, CtaDest.Email, CtaDest.Web)
+        else -> CtaDest.entries.toList()
+    }
+
+/** Button wording for a category; falls back to everything the destination offers. */
+internal fun ctaSuggestions(type: String?, dest: CtaDest): List<Int> {
+    val fit = when (type) {
+        "FOOD_DRINKS" -> listOf(R.string.partner_cta_s_reserve, R.string.partner_cta_s_menu, R.string.partner_cta_s_order_online)
+        "ACCOMMODATIONS" -> listOf(R.string.partner_cta_s_book, R.string.partner_cta_s_rooms, R.string.partner_cta_s_availability)
+        "ACTIVITIES" -> listOf(R.string.partner_cta_s_book, R.string.partner_cta_s_itinerary, R.string.partner_cta_s_availability)
+        "EVENTS" -> listOf(R.string.partner_cta_s_tickets, R.string.partner_cta_s_learn, R.string.partner_cta_s_directions)
+        "PLACES" -> listOf(R.string.partner_cta_s_directions, R.string.partner_cta_s_learn)
+        "LOCAL_PRODUCTS" -> listOf(R.string.partner_cta_s_shop, R.string.partner_cta_s_message, R.string.partner_cta_s_visit_us)
+        "LOCAL_SERVICES" -> listOf(R.string.partner_cta_s_quote, R.string.partner_cta_s_enquiry, R.string.partner_cta_s_availability)
+        else -> emptyList()
+    }
+    return dest.suggestions.filter { it in fit }.ifEmpty { dest.suggestions }
+}
