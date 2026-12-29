@@ -6,8 +6,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -328,7 +326,6 @@ internal object PostDetails {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailField(field: Field, value: String, onChange: (String) -> Unit) {
     val context = LocalContext.current
@@ -364,7 +361,7 @@ private fun DetailField(field: Field, value: String, onChange: (String) -> Unit)
             ItemRows(field.columns, value, onChange)
         } else if (field.input == Input.Choice || field.input == Input.Multi) {
             val chosen = value.split(", ").filter { it.isNotEmpty() }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WrapRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 field.options.forEach { option ->
                     val selected = option in chosen
                     FilterChip(
