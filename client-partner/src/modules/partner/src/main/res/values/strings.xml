@@ -476,12 +476,8 @@
     <string name="partner_tag_add">+ Add</string>
     <string name="partner_tag_remove">Remove %1$s</string>
     <string name="partner_step_basics">Basics</string>
-    <string name="partner_step_place">Location &amp; price</string>
-    <string name="partner_step_extras">Extras</string>
+    <string name="partner_step_place">Location and details</string>
     <string name="partner_step_next">Next</string>
-    <string name="partner_step_need_basics">Add a photo, description and category to continue</string>
-    <string name="partner_step_need_location">Add a location to continue</string>
-    <string name="partner_step_need_button">Finish the action button or turn it off</string>
     <string name="partner_price_free">Free</string>
     <string name="partner_price_from">Starting at</string>
     <string name="partner_price_earlier">Price saved earlier</string>
@@ -493,4 +489,5 @@
     <string name="partner_items_from">Starting price on this post: %1$s</string>
     <string name="partner_cta_customize">Customize button: “%1$s”</string>
     <string name="partner_cta_customize_hide">Hide customization</string>
+    <string name="partner_post_options">More options</string>
 </resources>

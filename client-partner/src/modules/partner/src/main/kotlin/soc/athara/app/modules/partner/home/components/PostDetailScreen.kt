@@ -121,6 +121,10 @@ internal fun PostDetailScreen(
     showcaseCard: ShowcaseCard, onBack: () -> Unit, modifier: Modifier = Modifier,
     /** Lowest price on the post's Showcase list, see [showcaseFromPrice]. */
     fromPrice: Double? = null,
+    /** False when the screen is a step inside the post form, which has its own way back. */
+    showBack: Boolean = true,
+    /** False hides likes and ratings, which a post that was never published does not have. */
+    showSocial: Boolean = true,
 ) {
     BackHandler(onBack = onBack)
     val bitmap = remember(showcaseCard.imagePath) {
@@ -215,7 +219,7 @@ internal fun PostDetailScreen(
                     } else {
                         Spacer(Modifier.weight(1f))
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (showSocial) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Filled.Favorite, stringResource(R.string.partner_showcase_card_likes), tint = ink, modifier = Modifier.size(28.dp))
                         Text(
                             pluralStringResource(R.plurals.partner_showcase_card_likes_count, showcaseCard.likes, showcaseCard.likes),
@@ -242,7 +246,7 @@ internal fun PostDetailScreen(
                     )
                 }
                 
-                RatingsSection(reviews, ink, onOpen = { showReviews = true }, modifier = Modifier.padding(top = 24.dp))
+                if (showSocial) RatingsSection(reviews, ink, onOpen = { showReviews = true }, modifier = Modifier.padding(top = 24.dp))
             }
             if (showcase.isNotEmpty()) {
                 
@@ -252,7 +256,7 @@ internal fun PostDetailScreen(
             }
         }
         
-        IconButton(
+        if (showBack) IconButton(
             onClick = onBack,
             modifier = Modifier.stableStatusBarsPadding().padding(start = 12.dp, top = 18.dp)
                 .clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),

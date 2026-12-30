@@ -14,6 +14,9 @@ import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -96,6 +99,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
@@ -253,7 +260,6 @@ internal fun PostForm(
     val allDetails: () -> Map<String, String> = { PostDetails.clean(type, details.toMap()) }
     var importing by remember { mutableIntStateOf(0) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var previewing by remember { mutableStateOf(false) }
     var viewFeatured by remember { mutableStateOf(false) }
     var showShowcasePicker by remember { mutableStateOf(false) }
     var step by remember { mutableIntStateOf(0) }
@@ -302,15 +308,14 @@ internal fun PostForm(
     val fromPrice = remember(ownerKey, postScope, listVersion, ShowcaseSync.revision) {
         showcaseFromPrice(ShowcaseCardStore.load(context, ownerKey), postScope)
     }
-    // What each step still needs; null when it is complete.
-    val missing: List<Int?> = listOf(
-        if (imagePath == null || description.isBlank() || type == null) R.string.partner_step_need_basics else null,
-        if (places.isEmpty() && PostDetails.pinRequired(type, details)) R.string.partner_step_need_location else null,
-        if (ctaOn && !cta.isValid) R.string.partner_step_need_button else null,
+    // Whether each editing step is complete.
+    val complete = listOf(
+        imagePath != null && description.isNotBlank() && type != null,
+        (places.isNotEmpty() || !PostDetails.pinRequired(type, details)) && (!ctaOn || cta.isValid),
     )
-    val valid = missing.all { it == null } && importing == 0
+    val valid = complete.all { it } && importing == 0
     // A step opens only once every step before it is complete.
-    val reachable: (Int) -> Boolean = { target -> missing.take(target).all { it == null } }
+    val reachable: (Int) -> Boolean = { target -> complete.take(target).all { it } }
 
     
     val cancel: () -> Unit = {
@@ -319,7 +324,7 @@ internal fun PostForm(
         if (initial == null && draft == null) discardShowcaseScope(context, ownerKey, postScope)
         onDismiss()
     }
-    // The form as a card, for Draft and Preview.
+    // The form as a card, for Draft and the Preview step.
     val asCard: () -> ShowcaseCard = {
         ShowcaseCard(
             initial?.id ?: 0L, header.trim(), description.trim(), imagePath = imagePath, likes = initial?.likes ?: 0,
@@ -390,20 +395,35 @@ internal fun PostForm(
                     color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.align(Alignment.CenterStart).padding(start = 44.dp),
                 )
-                Text(
-                    stringResource(R.string.partner_post_preview),
-                    color = PartnerColors.textPrimary.copy(alpha = if (valid) 1f else 0.35f),
-                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                        .clickable(enabled = valid, role = Role.Button) { previewing = true }.padding(8.dp),
-                )
+                if (onDelete != null) {
+                    var menu by remember { mutableStateOf(false) }
+                    Box(Modifier.align(Alignment.CenterEnd)) {
+                        IconButton(onClick = { confirmDelete = false; menu = true }) {
+                            Icon(Icons.Outlined.MoreVert, stringResource(R.string.partner_post_options), tint = PartnerColors.textPrimary)
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            // The first tap asks for confirmation, the second deletes.
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(if (confirmDelete) R.string.partner_showcase_card_delete_confirm else R.string.partner_showcase_card_delete),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                },
+                                onClick = { if (confirmDelete) { menu = false; onDelete() } else confirmDelete = true },
+                            )
+                        }
+                    }
+                }
             }
 
             StepTabs(current = step, reachable = reachable, onSelect = { step = it })
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val scroll = remember(step) { ScrollState(0) }
-                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                if (step == StepLabels.lastIndex) {
+                    PostDetailScreen(remember { asCard() }, onBack = back, fromPrice = fromPrice, showBack = false, showSocial = initial != null)
+                } else Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     when (step) {
                         0 -> {
                             val featured = rememberFileBitmap(imagePath, maxSide = 1400)
@@ -433,12 +453,11 @@ internal fun PostForm(
                             }
 
                             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                                var choosing by remember { mutableStateOf(type == null) }
-                                val selected = ShowcaseCardCategory.entries.firstOrNull { it.key == type }
+                                var choosing by remember { mutableStateOf(true) }
                                 ExpandRow(
                                     R.string.partner_field_category,
-                                    value = stringResource(selected?.label ?: R.string.partner_showcase_card_required),
-                                    open = choosing, onToggle = { choosing = !choosing }, gap = false,
+                                    value = null,
+                                    open = choosing, onToggle = { choosing = !choosing }, gap = false, required = type == null,
                                 ) {
                                     ShowcaseCardCategory.entries.chunked(2).forEach { pair ->
                                         Row(
@@ -450,7 +469,6 @@ internal fun PostForm(
                                                     // A new category starts with all of its own sections.
                                                     if (type != c.key) details.remove(PostDetails.REMOVED)
                                                     type = c.key
-                                                    choosing = false
                                                 }, Modifier.weight(1f).fillMaxHeight())
                                             }
                                             if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -460,7 +478,7 @@ internal fun PostForm(
                                 // Suggestions come from the last published post and apply only when tapped.
                                 val lastCategory = ShowcaseCardCategory.entries.firstOrNull { it.key == PostDetails.category(last.getString("$ownerKey.category", null)) }
                                 if (type == null && lastCategory != null) {
-                                    Suggestion(stringResource(lastCategory.label)) { type = lastCategory.key; choosing = false }
+                                    Suggestion(stringResource(lastCategory.label)) { type = lastCategory.key }
                                 }
                             }
                         }
@@ -521,65 +539,51 @@ internal fun PostForm(
                                 AddMoreTile(R.string.partner_showcase_card_add_more, onClick = { pickerCardId = null; showShowcasePicker = true })
                             }
                             if (itemized) EarlierPrices(type, details)
+                            HomeSectionGap(Modifier.padding(top = 16.dp))
+
+                            var detailsOpen by remember { mutableStateOf(false) }
+                            ExpandRow(
+                                R.string.partner_section_details, stringResource(R.string.partner_row_optional),
+                                open = detailsOpen, onToggle = { detailsOpen = !detailsOpen },
+                            ) {
+                                DetailSections(type, details)
+                            }
+                            // A switch, so that putting the editor away can never remove the button by accident.
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .toggleable(ctaOn, role = Role.Switch) { ctaOn = it }
+                                    .padding(vertical = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text(
+                                        marked(stringResource(R.string.partner_showcase_card_cta_title), ctaOn && !cta.isValid, MaterialTheme.colorScheme.error),
+                                        color = PartnerColors.textPrimary,
+                                        fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        stringResource(R.string.partner_showcase_card_cta_desc),
+                                        color = PartnerColors.textSecondary, fontSize = 13.sp,
+                                    )
+                                }
+                                Switch(checked = ctaOn, onCheckedChange = null)
+                            }
+                            if (ctaOn) {
+                                CtaEditor(cta)
+                                Spacer(Modifier.height(16.dp))
+                            }
                         }
 
-                        else -> {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                                var detailsOpen by remember { mutableStateOf(false) }
-                                ExpandRow(
-                                    R.string.partner_section_details, stringResource(R.string.partner_row_optional),
-                                    open = detailsOpen, onToggle = { detailsOpen = !detailsOpen },
-                                ) {
-                                    DetailSections(type, details)
-                                }
-                                // A switch, so that putting the editor away can never remove the button by accident.
-                                Row(
-                                    Modifier.fillMaxWidth()
-                                        .toggleable(ctaOn, role = Role.Switch) { ctaOn = it }
-                                        .padding(vertical = 16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                                        Text(
-                                            stringResource(R.string.partner_showcase_card_cta_title), color = PartnerColors.textPrimary,
-                                            fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            stringResource(R.string.partner_showcase_card_cta_desc),
-                                            color = PartnerColors.textSecondary, fontSize = 13.sp,
-                                        )
-                                    }
-                                    Switch(checked = ctaOn, onCheckedChange = null)
-                                }
-                                if (ctaOn) {
-                                    CtaEditor(cta)
-                                    Spacer(Modifier.height(16.dp))
-                                }
-                            }
-                            if (onDelete != null) {
-                                DeleteButton(
-                                    label = stringResource(if (confirmDelete) R.string.partner_showcase_card_delete_confirm else R.string.partner_showcase_card_delete),
-                                    onClick = { if (confirmDelete) onDelete() else confirmDelete = true },
-                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp),
-                                )
-                            }
-                        }
                     }
                     Spacer(Modifier.height(24.dp))
                 }
             }
 
             val lastStep = step == StepLabels.lastIndex
-            missing[step]?.let {
-                Text(
-                    stringResource(it), color = PartnerColors.textSecondary, fontSize = 13.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                )
-            }
             BottomBar(
                 draftEnabled = importing == 0,
                 primaryLabel = if (lastStep) R.string.partner_add_post_publish else R.string.partner_step_next,
-                primaryEnabled = if (lastStep) valid else missing[step] == null && importing == 0,
+                primaryEnabled = if (lastStep) valid else complete[step] && importing == 0,
                 onDraft = saveDraft,
                 onPrimary = { if (lastStep) publish() else step++ },
             )
@@ -597,17 +601,11 @@ internal fun PostForm(
         FeaturedFullView(imagePath, onDismiss = { viewFeatured = false })
     }
 
-    if (previewing) {
-        Column(Modifier.fillMaxSize().background(base)) {
-            PostDetailScreen(remember { asCard() }, onBack = { previewing = false }, modifier = Modifier.weight(1f), fromPrice = fromPrice)
-            PublishButton(
-                label = stringResource(R.string.partner_add_post_publish), enabled = valid, onClick = publish,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
-            )
-        }
-    }
 }
 
+
+/** Light red, readable on the dark fade over the photo. */
+private val CoverMark = Color(0xFFFF8A80)
 
 /** Title and description typed straight on the photo, over a fade that keeps them readable. */
 @Composable
@@ -625,27 +623,33 @@ private fun CoverText(
         CoverField(
             description, onDescription, R.string.partner_showcase_card_description_hint,
             TextStyle(color = Color.White, fontSize = 15.sp), if (writing) 8 else 3,
-            Modifier.onFocusChanged { writing = it.isFocused },
+            Modifier.onFocusChanged { writing = it.isFocused }, required = true,
         )
     }
 }
 
 @Composable
-private fun CoverField(value: String, onChange: (String) -> Unit, hint: Int, style: TextStyle, lines: Int, modifier: Modifier = Modifier) {
+private fun CoverField(value: String, onChange: (String) -> Unit, hint: Int, style: TextStyle, lines: Int, modifier: Modifier = Modifier, required: Boolean = false) {
     BasicTextField(
         value, onChange, modifier.fillMaxWidth(), textStyle = style, maxLines = lines, cursorBrush = SolidColor(Color.White),
         decorationBox = { field ->
             Box {
-                if (value.isEmpty()) Text(stringResource(hint), style = style.copy(color = Color.White.copy(alpha = 0.75f)))
+                if (value.isEmpty()) Text(marked(stringResource(hint), required, CoverMark), style = style.copy(color = Color.White.copy(alpha = 0.75f)))
                 field()
             }
         },
     )
 }
 
+/** [text] followed by a red asterisk while it still has to be filled in. */
+private fun marked(text: String, required: Boolean, mark: Color): AnnotatedString = buildAnnotatedString {
+    append(text)
+    if (required) withStyle(SpanStyle(color = mark)) { append(" *") }
+}
+
 /** A row showing its current value; its choices open underneath it. */
 @Composable
-private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () -> Unit, gap: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () -> Unit, gap: Boolean = true, required: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     // animateContentSize clips to its bounds, so widen them to the screen edges first or the gray band gets cut off.
     val fullWidth = Modifier.layout { measurable, constraints ->
         val extra = 20.dp.roundToPx() * 2
@@ -657,7 +661,10 @@ private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () ->
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(label), color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                marked(stringResource(label), required, MaterialTheme.colorScheme.error),
+                color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            )
             if (value == null) Spacer(Modifier.weight(1f)) else Text(
                 value, color = PartnerColors.textSecondary, fontSize = 14.sp, maxLines = 1,
                 textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
@@ -678,65 +685,23 @@ private fun Suggestion(name: String, onConfirm: () -> Unit) {
     TextButton(onClick = onConfirm) { Text(stringResource(R.string.partner_suggestion_use, name), color = formAccent(), fontSize = 14.sp) }
 }
 
-@Composable
-private fun DeleteButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(10.dp)
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, label = "deleteShowcaseCardScale")
-    val red = MaterialTheme.colorScheme.error
-    val fill = if (PartnerColors.isDark) AppPalette.ErrorContainer else Color(0xFFFDECEC)
-    Box(
-        modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .fillMaxWidth(0.9f)
-            .height(32.dp)
-            .clip(shape)
-            .background(fill)
-            .border(1.dp, red, shape)
-            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = red, fontFamily = DetailH1Font, fontWeight = FontWeight.Black, fontSize = 13.sp, maxLines = 1)
-    }
-}
-
-@Composable
-private fun PublishButton(label: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val onAccent = if (PartnerColors.isDark) AppPalette.OnAccent else Color.White
-    Box(
-        modifier.clip(RoundedCornerShape(16.dp))
-            .background(PartnerColors.accent.copy(alpha = if (enabled) 1f else 0.35f))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 11.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = onAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-private val StepLabels = listOf(R.string.partner_step_basics, R.string.partner_step_place, R.string.partner_step_extras)
+private val StepLabels = listOf(R.string.partner_step_basics, R.string.partner_step_place, R.string.partner_post_preview)
 
 @Composable
 private fun StepTabs(current: Int, reachable: (Int) -> Boolean, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StepLabels.forEachIndexed { i, label ->
             val enabled = reachable(i)
-            Column(
+            val name = stringResource(label)
+            Box(
                 Modifier.weight(1f)
                     .selectable(selected = i == current, enabled = enabled, role = Role.Tab) { onSelect(i) }
-                    .padding(vertical = 8.dp),
+                    .semantics { contentDescription = name }
+                    .padding(vertical = 12.dp),
             ) {
                 Box(
                     Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50))
                         .background(if (i <= current) formAccent() else PartnerColors.divider),
-                )
-                Text(
-                    stringResource(label), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    fontWeight = if (i == current) FontWeight.SemiBold else FontWeight.Normal,
-                    color = PartnerColors.textPrimary.copy(alpha = if (i == current) 1f else if (enabled) 0.7f else 0.35f),
-                    modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }
@@ -812,7 +777,12 @@ private fun PhotoGrid(textHeight: Int, onClick: () -> Unit, modifier: Modifier =
                     drawLine(brush, Offset(0f, y), Offset(size.width, y), stroke)
                 }
             },
-    )
+    ) {
+        Text(
+            marked(addPhoto, true, MaterialTheme.colorScheme.error), color = PartnerColors.textPrimary, fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
+        )
+    }
 }
 
 /** Full-screen, uncropped view of the featured photo. Tap anywhere or press back to close. */
