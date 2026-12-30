@@ -117,7 +117,11 @@ private const val CoverPhotoFraction = 0.4f
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PostDetailScreen(showcaseCard: ShowcaseCard, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PostDetailScreen(
+    showcaseCard: ShowcaseCard, onBack: () -> Unit, modifier: Modifier = Modifier,
+    /** Lowest price on the post's Showcase list, see [showcaseFromPrice]. */
+    fromPrice: Double? = null,
+) {
     BackHandler(onBack = onBack)
     val bitmap = remember(showcaseCard.imagePath) {
         showcaseCard.imagePath?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() }
@@ -223,7 +227,7 @@ internal fun PostDetailScreen(showcaseCard: ShowcaseCard, onBack: () -> Unit, mo
                     text = showcaseCard.tagline.ifBlank { stringResource(R.string.partner_showcase_card_no_description) },
                     color = ink.copy(alpha = DetailMutedAlpha),
                 )
-                detailSummary(showcaseCard.categories.firstOrNull(), showcaseCard.details).forEach { (title, lines) ->
+                detailSummary(showcaseCard.categories.firstOrNull(), showcaseCard.details, fromPrice).forEach { (title, lines) ->
                     Text(title, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                     lines.forEach { (label, value) -> Text("$label: $value", color = ink, fontSize = 14.sp) }
                 }

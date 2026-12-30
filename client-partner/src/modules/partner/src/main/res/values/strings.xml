@@ -143,7 +143,7 @@
     <string name="partner_showcase_card_title">Post</string>
     <string name="partner_new_showcase_card_header_hint">Name</string>
     <string name="partner_new_showcase_card_description_hint">Short description</string>
-    <string name="partner_new_showcase_card_price_label_hint">Please provide price label.</string>
+    <string name="partner_new_showcase_card_price_label_hint">Unit, e.g. per plate (optional)</string>
     <string name="partner_new_showcase_card_photo_limit">You can add up to %1$d photos here.</string>
     <string name="partner_new_showcase_card_edit">Edit</string>
     <string name="partner_new_showcase_card_nothing_to_save">Nothing new to save.</string>
@@ -475,4 +475,22 @@
     <string name="partner_custom_more">More</string>
     <string name="partner_tag_add">+ Add</string>
     <string name="partner_tag_remove">Remove %1$s</string>
+    <string name="partner_step_basics">Basics</string>
+    <string name="partner_step_place">Location &amp; price</string>
+    <string name="partner_step_extras">Extras</string>
+    <string name="partner_step_next">Next</string>
+    <string name="partner_step_need_basics">Add a photo, description and category to continue</string>
+    <string name="partner_step_need_location">Add a location to continue</string>
+    <string name="partner_step_need_button">Finish the action button or turn it off</string>
+    <string name="partner_price_free">Free</string>
+    <string name="partner_price_from">Starting at</string>
+    <string name="partner_price_earlier">Price saved earlier</string>
+    <string name="partner_items_food">Menu &amp; prices</string>
+    <string name="partner_items_stay">Rooms &amp; rates</string>
+    <string name="partner_items_products">Products &amp; prices</string>
+    <string name="partner_items_services">Services &amp; rates</string>
+    <string name="partner_items_hint">Add each item with its price. The lowest one becomes the post\'s starting price.</string>
+    <string name="partner_items_from">Starting price on this post: %1$s</string>
+    <string name="partner_cta_customize">Customize button: “%1$s”</string>
+    <string name="partner_cta_customize_hide">Hide customization</string>
 </resources>

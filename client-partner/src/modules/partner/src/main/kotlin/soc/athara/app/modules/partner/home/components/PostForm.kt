@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.ColumnScope
@@ -36,6 +37,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -80,6 +82,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -230,7 +233,7 @@ internal fun PostForm(
     var header by remember { mutableStateOf(start?.header ?: "") }
     var description by remember { mutableStateOf(start?.tagline ?: "") }
     // A collapsed section is "not added": its content is kept while editing but not saved to the post.
-    var ctaOpen by remember { mutableStateOf(!start?.ctaType.isNullOrBlank()) }
+    var ctaOn by remember { mutableStateOf(!start?.ctaType.isNullOrBlank()) }
     val cta = remember { CtaFormState(start).also { if (it.label.isBlank()) it.label = context.getString(it.dest.suggestions.first()) } }
     var imagePath by remember { mutableStateOf(draft?.imagePath ?: originalPath) }
     val last = remember { context.getSharedPreferences("post_suggestions", Context.MODE_PRIVATE) }
@@ -253,6 +256,7 @@ internal fun PostForm(
     var previewing by remember { mutableStateOf(false) }
     var viewFeatured by remember { mutableStateOf(false) }
     var showShowcasePicker by remember { mutableStateOf(false) }
+    var step by remember { mutableIntStateOf(0) }
     // Which showcase card the list opens on (null = just the list). Bumped when the list closes so the row reloads.
     var pickerCardId by remember { mutableStateOf<Long?>(null) }
     var listVersion by remember { mutableIntStateOf(0) }
@@ -295,8 +299,18 @@ internal fun PostForm(
     }
     val imageOnly = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
 
-    val valid = type != null && (places.isNotEmpty() || !PostDetails.pinRequired(type, details)) && description.isNotBlank() && imagePath != null && importing == 0 &&
-        (!ctaOpen || cta.isValid)
+    val fromPrice = remember(ownerKey, postScope, listVersion, ShowcaseSync.revision) {
+        showcaseFromPrice(ShowcaseCardStore.load(context, ownerKey), postScope)
+    }
+    // What each step still needs; null when it is complete.
+    val missing: List<Int?> = listOf(
+        if (imagePath == null || description.isBlank() || type == null) R.string.partner_step_need_basics else null,
+        if (places.isEmpty() && PostDetails.pinRequired(type, details)) R.string.partner_step_need_location else null,
+        if (ctaOn && !cta.isValid) R.string.partner_step_need_button else null,
+    )
+    val valid = missing.all { it == null } && importing == 0
+    // A step opens only once every step before it is complete.
+    val reachable: (Int) -> Boolean = { target -> missing.take(target).all { it == null } }
 
     
     val cancel: () -> Unit = {
@@ -312,7 +326,7 @@ internal fun PostForm(
             location = places.firstOrNull()?.name ?: initial?.location?.ifBlank { null } ?: defaultLocation.trim(),
             showcasePaths = scopedShowcasePhotos(ShowcaseCardStore.load(context, ownerKey), postScope).map { it.first },
             categories = listOfNotNull(type),
-            ctaType = if (ctaOpen) cta.dest.key else "", ctaLabel = cta.label.trim(), ctaValue = cta.value.trim(),
+            ctaType = if (ctaOn) cta.dest.key else "", ctaLabel = cta.label.trim(), ctaValue = cta.value.trim(),
             ctaIcon = cta.icon, ctaStyle = "filled", ctaColor = DefaultCtaColor, ctaExternal = cta.external,
             scope = postScope, places = places, details = allDetails(),
         )
@@ -344,7 +358,7 @@ internal fun PostForm(
                 ShowcaseCardDraft(
                     header = header.trim(), tagline = description.trim(), imagePath = featuredPath,
                     location = "", showcasePaths = attached, categories = listOfNotNull(type),
-                    ctaType = if (ctaOpen) cta.dest.key else "", ctaLabel = cta.label.trim(),
+                    ctaType = if (ctaOn) cta.dest.key else "", ctaLabel = cta.label.trim(),
                     ctaValue = if (cta.dest.input == CtaInput.None) "" else cta.value.trim(),
                     ctaIcon = cta.icon, ctaStyle = "filled", ctaColor = DefaultCtaColor,
                     ctaExternal = cta.dest == CtaDest.Web && cta.external,
@@ -353,7 +367,8 @@ internal fun PostForm(
             )
         }
     }
-    BackHandler(onBack = cancel)
+    val back: () -> Unit = { if (step > 0) step-- else cancel() }
+    BackHandler(onBack = back)
 
     val base = MaterialTheme.colorScheme.background
     Box(
@@ -384,101 +399,117 @@ internal fun PostForm(
                 )
             }
 
-            // One cover carries the photo and the words; everything else is a row that opens in place.
+            StepTabs(current = step, reachable = reachable, onSelect = { step = it })
+
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                Column(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()),
-                ) {
-                    val featured = rememberFileBitmap(imagePath, maxSide = 1400)
-                    var coverTextHeight by remember { mutableIntStateOf(0) }
-                    val coverHeight = (LocalConfiguration.current.screenHeightDp * 0.52f).dp
-                    Box(Modifier.fillMaxWidth().heightIn(min = coverHeight).background(PartnerColors.surfaceMuted)) {
-                        if (featured != null) {
-                            Image(
-                                featured, null, contentScale = ContentScale.Crop,
-                                modifier = Modifier.matchParentSize().clickable(role = Role.Button) { viewFeatured = true },
-                            )
-                            EditPhotoPill(
-                                onClick = { pickFeatured.launch(imageOnly) },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-                            )
-                        } else {
-                            PhotoGrid(
-                                textHeight = coverTextHeight, onClick = { pickFeatured.launch(imageOnly) },
-                                modifier = Modifier.matchParentSize(),
-                            )
-                        }
-                        CoverText(
-                            title = header, onTitle = { header = it.take(HeaderLimit) },
-                            description = description, onDescription = { description = it.take(DescriptionLimit) },
-                            modifier = Modifier.align(Alignment.BottomStart).onSizeChanged { coverTextHeight = it.height },
-                        )
-                    }
+                val scroll = remember(step) { ScrollState(0) }
+                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                    when (step) {
+                        0 -> {
+                            val featured = rememberFileBitmap(imagePath, maxSide = 1400)
+                            var coverTextHeight by remember { mutableIntStateOf(0) }
+                            val coverHeight = (LocalConfiguration.current.screenHeightDp * 0.42f).dp
+                            Box(Modifier.fillMaxWidth().heightIn(min = coverHeight).background(PartnerColors.surfaceMuted)) {
+                                if (featured != null) {
+                                    Image(
+                                        featured, null, contentScale = ContentScale.Crop,
+                                        modifier = Modifier.matchParentSize().clickable(role = Role.Button) { viewFeatured = true },
+                                    )
+                                    EditPhotoPill(
+                                        onClick = { pickFeatured.launch(imageOnly) },
+                                        modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+                                    )
+                                } else {
+                                    PhotoGrid(
+                                        textHeight = coverTextHeight, onClick = { pickFeatured.launch(imageOnly) },
+                                        modifier = Modifier.matchParentSize(),
+                                    )
+                                }
+                                CoverText(
+                                    title = header, onTitle = { header = it.take(HeaderLimit) },
+                                    description = description, onDescription = { description = it.take(DescriptionLimit) },
+                                    modifier = Modifier.align(Alignment.BottomStart).onSizeChanged { coverTextHeight = it.height },
+                                )
+                            }
 
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        var openRow by rememberSaveable { mutableStateOf<String?>(null) }
-                        fun toggle(row: String) { openRow = if (openRow == row) null else row }
-                        var categoryOpen by rememberSaveable { mutableStateOf(true) }
-
-                        ExpandRow(
-                            R.string.partner_field_category, value = null,
-                            open = categoryOpen, onToggle = { categoryOpen = !categoryOpen },
-                        ) {
-                            ShowcaseCardCategory.entries.chunked(2).forEach { pair ->
-                                Row(
-                                    Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                                var choosing by remember { mutableStateOf(type == null) }
+                                val selected = ShowcaseCardCategory.entries.firstOrNull { it.key == type }
+                                ExpandRow(
+                                    R.string.partner_field_category,
+                                    value = stringResource(selected?.label ?: R.string.partner_showcase_card_required),
+                                    open = choosing, onToggle = { choosing = !choosing }, gap = false,
                                 ) {
-                                    pair.forEach { c ->
-                                        CategoryCard(c, selected = c.key == type, onClick = {
-                                            // A new category starts with all of its own sections.
-                                            if (type != c.key) details.remove(PostDetails.REMOVED)
-                                            type = c.key
-                                        }, Modifier.weight(1f).fillMaxHeight())
+                                    ShowcaseCardCategory.entries.chunked(2).forEach { pair ->
+                                        Row(
+                                            Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 10.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            pair.forEach { c ->
+                                                CategoryCard(c, selected = c.key == type, onClick = {
+                                                    // A new category starts with all of its own sections.
+                                                    if (type != c.key) details.remove(PostDetails.REMOVED)
+                                                    type = c.key
+                                                    choosing = false
+                                                }, Modifier.weight(1f).fillMaxHeight())
+                                            }
+                                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                        }
                                     }
-                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                                // Suggestions come from the last published post and apply only when tapped.
+                                val lastCategory = ShowcaseCardCategory.entries.firstOrNull { it.key == PostDetails.category(last.getString("$ownerKey.category", null)) }
+                                if (type == null && lastCategory != null) {
+                                    Suggestion(stringResource(lastCategory.label)) { type = lastCategory.key; choosing = false }
                                 }
                             }
                         }
-                        // Suggestions come from the last published post and apply only when tapped.
-                        val lastCategory = ShowcaseCardCategory.entries.firstOrNull { it.key == PostDetails.category(last.getString("$ownerKey.category", null)) }
-                        if (type == null && lastCategory != null) {
-                            Suggestion(stringResource(lastCategory.label)) { type = lastCategory.key }
-                        }
 
-                        ExpandRow(
-                            R.string.partner_section_location,
-                            places.firstOrNull()?.name ?: stringResource(
-                                if (PostDetails.pinRequired(type, details)) R.string.partner_row_add_location else R.string.partner_row_optional,
-                            ),
-                            open = openRow == "location", onToggle = { toggle("location") },
-                        ) {
+                        1 -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                            val pinNeeded = PostDetails.pinRequired(type, details)
+                            StepHeading(
+                                R.string.partner_section_location,
+                                if (pinNeeded) R.string.partner_showcase_card_required else R.string.partner_row_optional,
+                            )
                             LocationSection(
                                 type = type, details = details, places = places,
                                 plainText = initial?.location?.ifBlank { null } ?: defaultLocation,
                                 onPlacesChange = onPlacesChange, onOpenMap = onPickLocation,
                             )
-                        }
-                        val lastName = last.getString("$ownerKey.place", null)
-                        if (places.isEmpty() && lastName != null) {
-                            Suggestion(lastName) {
-                                val lat = last.getString("$ownerKey.lat", null)?.toDoubleOrNull()
-                                val lng = last.getString("$ownerKey.lng", null)?.toDoubleOrNull()
-                                if (lat != null && lng != null) onPlacesChange(listOf(PostPlace(lastName, lat, lng)))
+                            val lastName = last.getString("$ownerKey.place", null)
+                            if (places.isEmpty() && lastName != null) {
+                                Suggestion(lastName) {
+                                    val lat = last.getString("$ownerKey.lat", null)?.toDoubleOrNull()
+                                    val lng = last.getString("$ownerKey.lng", null)?.toDoubleOrNull()
+                                    if (lat != null && lng != null) onPlacesChange(listOf(PostPlace(lastName, lat, lng)))
+                                }
                             }
-                        }
+                            HomeSectionGap(Modifier.padding(top = 8.dp))
 
-                        ExpandRow(
-                            R.string.partner_section_details, stringResource(R.string.partner_row_optional),
-                            open = openRow == "details", onToggle = { toggle("details") },
-                        ) {
-                            DetailSections(type, details)
-                        }
-                        ExpandRow(
-                            R.string.partner_showcase_card_showcase, stringResource(R.string.partner_showcase_card_optional),
-                            open = openRow == "showcase", onToggle = { toggle("showcase") },
-                            gap = !ctaOpen,
-                        ) {
+                            val itemized = Pricing.itemized(type)
+                            if (!itemized) {
+                                StepHeading(R.string.partner_block_price, R.string.partner_row_optional)
+                                AdmissionPrice(type, details)
+                                EarlierPrices(type, details)
+                                HomeSectionGap(Modifier.padding(top = 8.dp))
+                            }
+                            StepHeading(
+                                when (type) {
+                                    "FOOD_DRINKS" -> R.string.partner_items_food
+                                    "ACCOMMODATIONS" -> R.string.partner_items_stay
+                                    "LOCAL_PRODUCTS" -> R.string.partner_items_products
+                                    "LOCAL_SERVICES" -> R.string.partner_items_services
+                                    else -> R.string.partner_showcase_card_showcase
+                                },
+                                R.string.partner_row_optional,
+                            )
+                            if (itemized) {
+                                Text(
+                                    if (fromPrice != null) stringResource(R.string.partner_items_from, Pricing.amount(fromPrice))
+                                    else stringResource(R.string.partner_items_hint),
+                                    color = PartnerColors.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 12.dp),
+                                )
+                            }
                             Row(
                                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -489,57 +520,75 @@ internal fun PostForm(
                                 }
                                 AddMoreTile(R.string.partner_showcase_card_add_more, onClick = { pickerCardId = null; showShowcasePicker = true })
                             }
+                            if (itemized) EarlierPrices(type, details)
                         }
 
-                    ExpandRow(
-                        R.string.partner_showcase_card_cta_title, value = null,
-                        open = ctaOpen, onToggle = { ctaOpen = !ctaOpen },
-                        icon = {
-                            Image(
-                                painterResource(R.drawable.partner_ic_cta_megaphone), null,
-                                modifier = Modifier.padding(end = 12.dp).size(24.dp)
-                                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                                    .drawWithContent {
-                                        drawContent()
-                                        // lime holds to the middle so the navy end stays visible on dark
-                                        val hold = if (AppPalette.dark) 0.5f else 0f
-                                        drawRect(
-                                            Brush.linearGradient(
-                                                0f to AppPalette.Accent, hold to AppPalette.Accent, 1f to AppPalette.OnAccent,
-                                                start = Offset.Zero, end = Offset(size.width, size.height),
-                                            ),
-                                            blendMode = BlendMode.SrcIn,
+                        else -> {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                                var detailsOpen by remember { mutableStateOf(false) }
+                                ExpandRow(
+                                    R.string.partner_section_details, stringResource(R.string.partner_row_optional),
+                                    open = detailsOpen, onToggle = { detailsOpen = !detailsOpen },
+                                ) {
+                                    DetailSections(type, details)
+                                }
+                                // A switch, so that putting the editor away can never remove the button by accident.
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .toggleable(ctaOn, role = Role.Switch) { ctaOn = it }
+                                        .padding(vertical = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                        Text(
+                                            stringResource(R.string.partner_showcase_card_cta_title), color = PartnerColors.textPrimary,
+                                            fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                                         )
-                                    },
-                            )
-                        },
-                    ) {
-                        Text(
-                            stringResource(R.string.partner_showcase_card_cta_desc), color = PartnerColors.textSecondary,
-                            fontSize = 14.sp, modifier = Modifier.padding(bottom = 12.dp),
-                        )
-                        CtaEditor(cta)
-                        Spacer(Modifier.height(16.dp))
-                    }
-                    }
-                    if (onDelete != null) {
-                        DeleteButton(
-                            label = stringResource(if (confirmDelete) R.string.partner_showcase_card_delete_confirm else R.string.partner_showcase_card_delete),
-                            onClick = { if (confirmDelete) onDelete() else confirmDelete = true },
-                            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp),
-                        )
+                                        Text(
+                                            stringResource(R.string.partner_showcase_card_cta_desc),
+                                            color = PartnerColors.textSecondary, fontSize = 13.sp,
+                                        )
+                                    }
+                                    Switch(checked = ctaOn, onCheckedChange = null)
+                                }
+                                if (ctaOn) {
+                                    CtaEditor(cta)
+                                    Spacer(Modifier.height(16.dp))
+                                }
+                            }
+                            if (onDelete != null) {
+                                DeleteButton(
+                                    label = stringResource(if (confirmDelete) R.string.partner_showcase_card_delete_confirm else R.string.partner_showcase_card_delete),
+                                    onClick = { if (confirmDelete) onDelete() else confirmDelete = true },
+                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp),
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.height(24.dp))
                 }
             }
 
-            BottomBar(draftEnabled = importing == 0, publishEnabled = valid, onDraft = saveDraft, onPublish = publish)
+            val lastStep = step == StepLabels.lastIndex
+            missing[step]?.let {
+                Text(
+                    stringResource(it), color = PartnerColors.textSecondary, fontSize = 13.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                )
+            }
+            BottomBar(
+                draftEnabled = importing == 0,
+                primaryLabel = if (lastStep) R.string.partner_add_post_publish else R.string.partner_step_next,
+                primaryEnabled = if (lastStep) valid else missing[step] == null && importing == 0,
+                onDraft = saveDraft,
+                onPrimary = { if (lastStep) publish() else step++ },
+            )
         }
     }
 
     if (showShowcasePicker) {
         ShowcaseListScreen(
-            ownerKey = ownerKey, defaultLocation = defaultLocation, openCardId = pickerCardId, postScope = postScope,
+            ownerKey = ownerKey, defaultLocation = defaultLocation, openCardId = pickerCardId, postScope = postScope, showPrice = Pricing.itemized(type),
             onBack = { showShowcasePicker = false; pickerCardId = null; listVersion++ },
         )
     }
@@ -550,7 +599,7 @@ internal fun PostForm(
 
     if (previewing) {
         Column(Modifier.fillMaxSize().background(base)) {
-            PostDetailScreen(remember { asCard() }, onBack = { previewing = false }, modifier = Modifier.weight(1f))
+            PostDetailScreen(remember { asCard() }, onBack = { previewing = false }, modifier = Modifier.weight(1f), fromPrice = fromPrice)
             PublishButton(
                 label = stringResource(R.string.partner_add_post_publish), enabled = valid, onClick = publish,
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
@@ -596,7 +645,7 @@ private fun CoverField(value: String, onChange: (String) -> Unit, hint: Int, sty
 
 /** A row showing its current value; its choices open underneath it. */
 @Composable
-private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () -> Unit, icon: (@Composable () -> Unit)? = null, gap: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () -> Unit, gap: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     // animateContentSize clips to its bounds, so widen them to the screen edges first or the gray band gets cut off.
     val fullWidth = Modifier.layout { measurable, constraints ->
         val extra = 20.dp.roundToPx() * 2
@@ -608,8 +657,7 @@ private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () ->
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            icon?.invoke()
-            Text(stringResource(label), color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            Text(stringResource(label), color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             if (value == null) Spacer(Modifier.weight(1f)) else Text(
                 value, color = PartnerColors.textSecondary, fontSize = 14.sp, maxLines = 1,
                 textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
@@ -668,9 +716,47 @@ private fun PublishButton(label: String, enabled: Boolean, onClick: () -> Unit, 
     }
 }
 
-/** "Save draft" is the quiet action, "Publish" the main one. */
+private val StepLabels = listOf(R.string.partner_step_basics, R.string.partner_step_place, R.string.partner_step_extras)
+
 @Composable
-private fun BottomBar(draftEnabled: Boolean, publishEnabled: Boolean, onDraft: () -> Unit, onPublish: () -> Unit) {
+private fun StepTabs(current: Int, reachable: (Int) -> Boolean, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StepLabels.forEachIndexed { i, label ->
+            val enabled = reachable(i)
+            Column(
+                Modifier.weight(1f)
+                    .selectable(selected = i == current, enabled = enabled, role = Role.Tab) { onSelect(i) }
+                    .padding(vertical = 8.dp),
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50))
+                        .background(if (i <= current) formAccent() else PartnerColors.divider),
+                )
+                Text(
+                    stringResource(label), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontWeight = if (i == current) FontWeight.SemiBold else FontWeight.Normal,
+                    color = PartnerColors.textPrimary.copy(alpha = if (i == current) 1f else if (enabled) 0.7f else 0.35f),
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepHeading(@StringRes label: Int, @StringRes note: Int) {
+    Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(label), color = PartnerColors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        Text(stringResource(note), color = PartnerColors.textSecondary, fontSize = 13.sp)
+    }
+}
+
+/** "Save draft" is the quiet action, "Next" or "Publish" the main one. */
+@Composable
+private fun BottomBar(draftEnabled: Boolean, @StringRes primaryLabel: Int, primaryEnabled: Boolean, onDraft: () -> Unit, onPrimary: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
@@ -681,12 +767,12 @@ private fun BottomBar(draftEnabled: Boolean, publishEnabled: Boolean, onDraft: (
         ) { Text(stringResource(R.string.partner_post_draft), color = PartnerColors.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
         Box(
             Modifier.weight(2f).height(48.dp).clip(RoundedCornerShape(8.dp))
-                .background(formAccent().copy(alpha = if (publishEnabled) 1f else 0.4f))
-                .clickable(enabled = publishEnabled, role = Role.Button, onClick = onPublish),
+                .background(formAccent().copy(alpha = if (primaryEnabled) 1f else 0.4f))
+                .clickable(enabled = primaryEnabled, role = Role.Button, onClick = onPrimary),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                stringResource(R.string.partner_add_post_publish), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                stringResource(primaryLabel), fontSize = 15.sp, fontWeight = FontWeight.Bold,
                 color = if (PartnerColors.isDark) AppPalette.OnAccent else Color.White,
             )
         }

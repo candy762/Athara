@@ -128,6 +128,12 @@ internal fun CtaEditor(s: CtaFormState) {
             if (s.dest == CtaDest.Web) BrowserPill(stringResource(R.string.partner_cta_browser), on = s.external) { s.external = !s.external }
         }
 
+        // Label and icon are prefilled from the destination, so they stay tucked away unless wanted.
+        var customize by remember { mutableStateOf(false) }
+        TextButton(onClick = { customize = !customize }) {
+            Text(stringResource(if (customize) R.string.partner_cta_customize_hide else R.string.partner_cta_customize, s.label), color = formAccent())
+        }
+        if (customize || s.label.isBlank()) {
         CtaStep(2, R.string.partner_cta_step_say)
         FormTextField(
             s.label, { s.label = it.take(CtaLabelMax); s.labelEdited = true }, stringResource(R.string.partner_showcase_card_cta_label_hint),
@@ -152,6 +158,7 @@ internal fun CtaEditor(s: CtaFormState) {
                 Icon(Icons.Outlined.Block, null, modifier = Modifier.size(22.dp))
             }
             PlusTile(stringResource(R.string.partner_cta_more_icons)) { iconsDialog = true }
+        }
         }
     }
 

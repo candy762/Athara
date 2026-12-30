@@ -78,6 +78,8 @@ import soc.athara.app.modules.partner.home.HomeUiState
 import soc.athara.app.modules.partner.home.collapsingSection
 import soc.athara.app.modules.partner.home.components.AddPostScreen
 import soc.athara.app.modules.partner.home.components.PostScreen
+import soc.athara.app.modules.partner.home.components.ShowcaseCardStore
+import soc.athara.app.modules.partner.home.components.showcaseFromPrice
 import soc.athara.app.modules.partner.home.components.createPostFromDraft
 import soc.athara.app.modules.partner.home.components.ShowcaseCard
 import soc.athara.app.modules.partner.home.components.PostDetailScreen
@@ -341,7 +343,12 @@ internal fun PartnerHomeScreen(
 
     if (showBookings) soc.athara.app.modules.partner.home.components.BookingRequestsScreen(onBack = { showBookings = false })
 
-    viewingPost?.let { PostDetailScreen(it, onBack = { viewingPost = null }) }
+    viewingPost?.let {
+        PostDetailScreen(
+            it, onBack = { viewingPost = null },
+            fromPrice = showcaseFromPrice(ShowcaseCardStore.load(appContext, "${user?.id}"), it.scope),
+        )
+    }
 
     // Back closes the form and stays on Home; publishing closes it and opens the Post list with the new post on top.
     if (showAddPost) {

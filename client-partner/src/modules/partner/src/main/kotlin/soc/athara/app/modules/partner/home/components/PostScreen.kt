@@ -185,7 +185,12 @@ internal fun PostScreen(
             }
         }
 
-        viewing?.let { shown -> PostDetailScreen(shown, onBack = { viewingId = null }) }
+        viewing?.let { shown ->
+            PostDetailScreen(
+                shown, onBack = { viewingId = null },
+                fromPrice = showcaseFromPrice(ShowcaseCardStore.load(context, ownerKey), shown.scope),
+            )
+        }
 
         if (showAdd) {
             AddPostScreen(

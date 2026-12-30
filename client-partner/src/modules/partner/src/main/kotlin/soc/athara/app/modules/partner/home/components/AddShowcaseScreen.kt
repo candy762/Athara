@@ -99,7 +99,6 @@ private val PanelCorner = 28.dp
 private val PanelGap = 16.dp
 private const val TitleLimit = 80
 private const val ShortDescriptionLimit = 280
-private const val PriceStepAmount = 1.0
 
 /** Editing one existing showcase card: featured photo + 6 showcase photos, the same limit as the post form. */
 private const val MaxCardPhotos = 7
@@ -149,7 +148,7 @@ private fun formatPriceText(v: Double) = String.format(java.util.Locale.US, "%.2
 /**
  * Add showcase card (and, with [initial], Edit showcase card): the swipeable showcase photos fill the screen, with Back on the left and
  * + on the right of one top row. + opens the gallery and appends the chosen photos (the gallery never opens by itself). A #F5F5F5 panel floats over the bottom
- * (name, price with -/+, price label) and everything around it fades from solid black at the bottom edge to clear at the
+ * (name, price, price label) and everything around it fades from solid black at the bottom edge to clear at the
  * panel's top edge; three dots sit above the panel. Back closes straight to the list when nothing is unsaved; otherwise it asks Save & Exit / Discard / Cancel, and Save & Exit and Discard both close the screen.
  */
 @Composable
@@ -159,6 +158,7 @@ internal fun AddShowcaseScreen(
     /** [id] is null for a brand-new showcase card, otherwise the card to update. Returns the card's id. */
     onSave: (id: Long?, NewShowcaseCardDraft) -> Long,
     modifier: Modifier = Modifier,
+    showPrice: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -324,6 +324,7 @@ internal fun AddShowcaseScreen(
                                 onChange = { v -> val t = capFirst(v).take(TitleLimit); if (multi) page?.header = t else header = t },
                                 hint = stringResource(R.string.partner_new_showcase_card_header_hint),
                             )
+                            if (showPrice) {
                             Spacer(Modifier.height(20.dp))
                             PriceEditor(
                                 price = if (multi) page?.price ?: 0.0 else price,
@@ -331,6 +332,7 @@ internal fun AddShowcaseScreen(
                                 label = if (multi) page?.priceLabel ?: "" else priceLabel,
                                 onLabel = { v -> if (multi) page?.priceLabel = v else priceLabel = v },
                             )
+                            }
                         }
                         if (fieldsLocked) {
                             Box(
@@ -429,18 +431,18 @@ private fun PanelField(
     }
 }
 
-/** Price with -/+ steppers, and the price label underneath. */
+/** Price in pesos, and the price label underneath. */
 @Composable
 private fun PriceEditor(price: Double, onPrice: (Double) -> Unit, label: String, onLabel: (String) -> Unit) {
     val ink = PanelInk
     var priceText by remember { mutableStateOf(formatPriceText(price)) }
     var priceFocused by remember { mutableStateOf(false) }
-    // Keep the field in step with the -/+ buttons.
+    // Keep the field in step with the current page's price.
     LaunchedEffect(price) { if (priceText.toDoubleOrNull() != price) priceText = formatPriceText(price) }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.width(IntrinsicSize.Min).widthIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$", style = detailH1Style(ink), maxLines = 1)
+                Text("₱", style = detailH1Style(ink), maxLines = 1)
                 BasicTextField(
                     value = priceText,
                     onValueChange = { raw ->
@@ -460,17 +462,6 @@ private fun PriceEditor(price: Double, onPrice: (Double) -> Unit, label: String,
                         priceFocused = it.isFocused
                     },
                 )
-            }
-            Row(
-                Modifier.padding(start = 12.dp).clip(CircleShape).background(themed(Color(0xFFE6E6E6), AppPalette.Raised)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { onPrice((price - PriceStepAmount).coerceAtLeast(0.0)) }, enabled = price > 0.0, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Outlined.Remove, null, tint = ink.copy(alpha = if (price > 0.0) 1f else 0.35f), modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = { onPrice(price + PriceStepAmount) }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Outlined.Add, null, tint = ink, modifier = Modifier.size(20.dp))
-                }
             }
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {

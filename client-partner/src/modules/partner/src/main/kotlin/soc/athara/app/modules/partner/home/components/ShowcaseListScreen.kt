@@ -171,6 +171,11 @@ internal fun scopedShowcasePhotos(cards: List<ShowcaseCard>, scope: String): Lis
         .distinctBy { it.first }
         .filter { java.io.File(it.first).isFile }
 
+/** Lowest price among the items on one post's Showcase list, or null when none is priced. */
+internal fun showcaseFromPrice(cards: List<ShowcaseCard>, scope: String): Double? =
+    if (scope.isBlank()) null
+    else cards.filter { !it.isPost && it.scope == scope }.mapNotNull { it.price?.takeIf { p -> p > 0.0 } }.minOrNull()
+
 /** Deletes the Showcase entries (and their image files) of a post that was never saved. */
 internal fun discardShowcaseScope(context: Context, ownerKey: String, scope: String) {
     val all = ShowcaseCardStore.load(context, ownerKey)
@@ -262,6 +267,8 @@ internal fun ShowcaseListScreen(
     openCardId: Long? = null,
     /** Which post's Showcase list this is: only that post's entries are shown, and new entries belong to it. */
     postScope: String = "",
+    /** False for categories priced once on the post; see [Pricing]. */
+    showPrice: Boolean = true,
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
@@ -437,11 +444,12 @@ internal fun ShowcaseListScreen(
     }
     if (showAdd) {
         // Stays open after Save (photos kept); Back closes it.
-        AddShowcaseScreen(initial = null, onDismiss = { showAdd = false }, onSave = saveDraft)
+        AddShowcaseScreen(initial = null, onDismiss = { showAdd = false }, onSave = saveDraft, showPrice = showPrice)
     }
     editing?.let { current ->
         AddShowcaseScreen(
             initial = current,
+            showPrice = showPrice,
             onDismiss = { editing = null },
             onSave = { id, d -> saveDraft(id, d).also { editing = null } },
         )

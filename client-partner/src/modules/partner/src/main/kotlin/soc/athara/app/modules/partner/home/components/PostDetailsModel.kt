@@ -34,33 +34,32 @@ private val Availability = Field("availability", R.string.partner_field_availabi
 
 internal enum class Section(val key: String, @StringRes val label: Int, val fields: List<Field>) {
     Visitor("visitor", R.string.partner_block_visitor, listOf(
-        Field("entranceFee", R.string.partner_field_entrance_fee, Input.Number), Field("bestTime", R.string.partner_field_best_time),
+        Field("bestTime", R.string.partner_field_best_time),
         Field("gettingThere", R.string.partner_field_getting_there, Input.LongText), Field("goodToKnow", R.string.partner_field_good_to_know, Input.LongText),
     )),
     Menu("menu", R.string.partner_block_menu, listOf(
-        Field("specialties", R.string.partner_field_specialties, Input.Tags), Field("priceRange", R.string.partner_field_price_range, Input.Choice, PriceRanges),
-        Field("dietary", R.string.partner_field_dietary, Input.Tags), Field("reservations", R.string.partner_field_reservations, Input.Choice, Reservations),
+        Field("specialties", R.string.partner_field_specialties, Input.Tags), Field("dietary", R.string.partner_field_dietary, Input.Tags), Field("reservations", R.string.partner_field_reservations, Input.Choice, Reservations),
     )),
     Rooms("rooms", R.string.partner_block_rooms, listOf(
-        Field("roomTypes", R.string.partner_field_room_types, Input.Tags), Field("nightlyRate", R.string.partner_field_price_night, Input.Number),
+        Field("roomTypes", R.string.partner_field_room_types, Input.Tags),
         Field("checkIn", R.string.partner_field_checkin, Input.Time), Field("checkOut", R.string.partner_field_checkout, Input.Time),
         Field("maxGuests", R.string.partner_field_max_guests, Input.Number), Field("amenities", R.string.partner_field_amenities, Input.Tags),
     )),
     Experience("experience", R.string.partner_block_experience, listOf(
-        Field("pricePerPerson", R.string.partner_field_price_person, Input.Number), Duration,
+        Duration,
         Field("difficulty", R.string.partner_field_difficulty, Input.Choice, Difficulties),
         Field("inclusions", R.string.partner_field_inclusions, Input.Tags), Field("bring", R.string.partner_field_bring, Input.Tags),
     )),
     Event("event", R.string.partner_block_event, listOf(
-        Field("entryFee", R.string.partner_field_entry_fee, Input.Number), Field("organizer", R.string.partner_field_organizer),
+        Field("organizer", R.string.partner_field_organizer),
         Field("capacity", R.string.partner_field_capacity, Input.Number),
     )),
     Product("product", R.string.partner_block_product, listOf(
-        Field("items", R.string.partner_field_items, Input.Tags), Field("price", R.string.partner_field_price, Input.Number),
+        Field("items", R.string.partner_field_items, Input.Tags),
         Availability, Field("fulfilment", R.string.partner_field_fulfilment, Input.Choice, Fulfilments),
     )),
     Service("service", R.string.partner_block_service, listOf(
-        Field("services", R.string.partner_field_services, Input.Tags), Field("rate", R.string.partner_field_rate, Input.Number),
+        Field("services", R.string.partner_field_services, Input.Tags),
         Availability, Field("serviceArea", R.string.partner_field_service_area),
     )),
     Hours("hours", R.string.partner_block_hours, listOf(
@@ -78,6 +77,46 @@ internal enum class Section(val key: String, @StringRes val label: Int, val fiel
     Promo("promo", R.string.partner_block_promo, listOf(
         Field("promo", R.string.partner_field_promo), Field("endDate", R.string.partner_field_offer_end, Input.Date),
     )),
+}
+
+/**
+ * One source of price per category. Food, stays, products and services are priced item by item on the post's Showcase
+ * cards; places, activities and events have one admission price on the post. Price values that no longer belong to the
+ * category (older posts, or a changed category) are kept until the partner removes them.
+ */
+internal object Pricing {
+    /** Stored in place of an amount when admission costs nothing. */
+    const val FREE = "free"
+
+    val fields: List<Field> = listOf(
+        Field("entranceFee", R.string.partner_field_entrance_fee, Input.Number),
+        Field("pricePerPerson", R.string.partner_field_price_person, Input.Number),
+        Field("entryFee", R.string.partner_field_entry_fee, Input.Number),
+        Field("price", R.string.partner_field_price, Input.Number),
+        Field("rate", R.string.partner_field_rate, Input.Number),
+        Field("nightlyRate", R.string.partner_field_price_night, Input.Number),
+        Field("priceRange", R.string.partner_field_price_range, Input.Choice, PriceRanges),
+    )
+
+    fun itemized(type: String?): Boolean =
+        type == "FOOD_DRINKS" || type == "ACCOMMODATIONS" || type == "LOCAL_PRODUCTS" || type == "LOCAL_SERVICES"
+
+    fun admission(type: String?): Field? {
+        val key = when (type) {
+            "PLACES" -> "entranceFee"
+            "ACTIVITIES" -> "pricePerPerson"
+            "EVENTS" -> "entryFee"
+            else -> null
+        }
+        return fields.firstOrNull { it.key == key }
+    }
+
+    /** Filled-in price values that are not this category's admission price. */
+    fun earlier(type: String?, values: Map<String, String>): List<Field> =
+        fields.filter { it.key != admission(type)?.key && !values[it.key].isNullOrBlank() }
+
+    fun amount(value: Double): String =
+        if (value % 1.0 == 0.0) "₱" + value.toLong() else "₱" + String.format(java.util.Locale.US, "%.2f", value)
 }
 
 /** The category decides which sections start on; the partner can remove them or add any other. */
@@ -236,6 +275,10 @@ internal object PostDetails {
         val kept = linkedMapOf<String, String>()
         on.flatMap { it.fields }.forEach { f ->
             val value = if (f.input == Input.Tags) addTag(values[f.key], values[pending(f.key)].orEmpty()) else values[f.key].orEmpty().trim()
+            if (value.isNotBlank()) kept[f.key] = value
+        }
+        Pricing.fields.forEach { f ->
+            val value = values[f.key].orEmpty().trim()
             if (value.isNotBlank()) kept[f.key] = value
         }
         var n = 0

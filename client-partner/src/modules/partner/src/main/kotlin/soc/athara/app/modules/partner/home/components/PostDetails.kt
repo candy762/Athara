@@ -58,7 +58,8 @@ internal fun DetailSections(type: String?, values: MutableMap<String, String>) {
             if (section == Section.Booking) {
                 Text(stringResource(R.string.partner_booking_approve_hint), color = PartnerColors.textSecondary, fontSize = 13.sp)
             }
-            fields.forEach { DetailField(it, values) }
+            val hasHoursText = remember { !values["hours"].isNullOrBlank() }
+            fields.filter { it.key != "hours" || hasHoursText }.forEach { DetailField(it, values) }
         }
 
         repeat(PostDetails.customCount(values)) { i ->
@@ -99,27 +100,87 @@ internal fun DetailSections(type: String?, values: MutableMap<String, String>) {
 
 /** Preview lines: a heading per section, then label and value pairs. */
 @Composable
-internal fun detailSummary(category: String?, saved: Map<String, String>): List<Pair<String, List<Pair<String, String>>>> {
+internal fun detailSummary(category: String?, saved: Map<String, String>, fromPrice: Double? = null): List<Pair<String, List<Pair<String, String>>>> {
     val type = PostDetails.category(category)
     val values = PostDetails.upgrade(type, saved, stringResource(R.string.partner_field_price), stringResource(R.string.partner_block_options))
     val groups = PostDetails.layout(type, values).map { (section, fields) ->
         stringResource(section.label) to fields.mapNotNull { f ->
             val raw = values[f.key]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val shown = when (f.input) {
-                Input.Tags -> PostDetails.tags(raw).joinToString(", ")
-                Input.Choice, Input.MultiChoice -> {
-                    val picked = raw.split(',')
-                    f.choices.filter { it.key in picked }.map { stringResource(it.label) }.joinToString(", ")
-                }
-                else -> raw
-            }
-            stringResource(f.label) to shown
+            stringResource(f.label) to shownValue(f, raw)
         }
     }
     val custom = (0 until PostDetails.customCount(values)).map {
         values[PostDetails.customLabel(it)].orEmpty() to values[PostDetails.customValue(it)].orEmpty()
     }
-    return (groups + (stringResource(R.string.partner_custom_more) to custom)).filter { it.second.isNotEmpty() }
+    val price = priceSummary(type, values, fromPrice)
+    return (listOf(stringResource(R.string.partner_block_price) to price) + groups +
+        (stringResource(R.string.partner_custom_more) to custom)).filter { it.second.isNotEmpty() }
+}
+
+@Composable
+private fun shownValue(field: Field, raw: String): String = when (field.input) {
+    Input.Tags -> PostDetails.tags(raw).joinToString(", ")
+    Input.Choice, Input.MultiChoice -> {
+        val picked = raw.split(',')
+        field.choices.filter { it.key in picked }.map { stringResource(it.label) }.joinToString(", ")
+    }
+    else -> if (raw == Pricing.FREE) stringResource(R.string.partner_price_free) else raw
+}
+
+/** The single price shown for a post: the lowest Showcase price, or the admission price, or else an older value. */
+@Composable
+private fun priceSummary(type: String?, values: Map<String, String>, fromPrice: Double?): List<Pair<String, String>> {
+    if (Pricing.itemized(type) && fromPrice != null) {
+        return listOf(stringResource(R.string.partner_price_from) to Pricing.amount(fromPrice))
+    }
+    val admission = Pricing.admission(type)?.takeIf { !values[it.key].isNullOrBlank() }
+    val shown = if (admission != null) listOf(admission) else Pricing.earlier(type, values)
+    return shown.map { stringResource(it.label) to shownValue(it, values[it.key].orEmpty()) }
+}
+
+/** The price part of the post form for categories with one admission price. */
+@Composable
+internal fun AdmissionPrice(type: String?, values: MutableMap<String, String>) {
+    val field = Pricing.admission(type) ?: return
+    val value = values[field.key].orEmpty()
+    val free = value == Pricing.FREE
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Labeled(field.label) {
+            TextBox(
+                if (free) "" else value,
+                { new -> values[field.key] = new.filter { it.isDigit() || it == '.' }.take(9) },
+                options = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+        }
+        Text(
+            stringResource(R.string.partner_price_free), color = if (free) formAccent() else PartnerColors.textPrimary,
+            fontSize = 14.sp, fontWeight = if (free) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.flat(8.dp, selected = free).clip(RoundedCornerShape(8.dp))
+                .toggleable(free, role = Role.Checkbox) { values[field.key] = if (free) "" else Pricing.FREE }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        )
+    }
+}
+
+/** Price values left from an older post or another category, with a way to remove each. */
+@Composable
+internal fun EarlierPrices(type: String?, values: MutableMap<String, String>) {
+    val earlier = Pricing.earlier(type, values)
+    if (earlier.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Text(stringResource(R.string.partner_price_earlier), color = PartnerColors.textSecondary, fontSize = 13.sp)
+        earlier.forEach { field ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(field.label) + ": " + shownValue(field, values[field.key].orEmpty()),
+                    color = PartnerColors.textPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { values.remove(field.key) }) {
+                    Text(stringResource(R.string.partner_block_remove), color = PartnerColors.textSecondary)
+                }
+            }
+        }
+    }
 }
 
 @Composable
