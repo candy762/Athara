@@ -144,3 +144,20 @@ Tap-to-pay flow, see `BLUETOOTH_PAYMENTS.md`. An intent moves `CREATED` -> `CLAI
 A post is `{id, caption?, createdAt, location?, latitude?, longitude?, places?: [{name, latitude, longitude}], media: [{id, kind: IMAGE|VIDEO, url}], author?: {id, name, location}}`. `location`/`latitude`/`longitude` are the main (first) place; the feed sends them as explicit nulls and `places` as `[]` when a post has none. `author.location` is the post's own location when it has one, otherwise the partner's profile location.
 
 `PATCH /v1/partner/posts/{postId}` takes `{caption?, location?, places?}`. The place fields are left unchanged unless `location` or `places` is present; then both are replaced (`places` wins, otherwise the plain `location` text with no coordinates; neither clears the post's location). Errors on places: `TOO_LONG` (more than 10 or a name over 120 characters), `INVALID` (empty name or coordinates out of range), `WRONG_TYPE`.
+
+## Engagement and business fields (personal app)
+
+`GET /v1/feed/posts` adds to every post: `likeCount`, `commentCount`, `liked`, `saved`, `rating` (null when unrated), `ratingCount`.
+A post whose partner card has synced (`PUT /v1/partner/showcase/{id}` with `data.remoteId` = post id) may also carry
+`category`, `cta: {type, label, value, color}`, `offer: {title, endDate}` and `products: [{name, price|null, imageUrl|null}]`.
+
+| Endpoint | Notes |
+|---|---|
+| `PUT|DELETE /v1/posts/{id}/like`, `.../save` | PERSONAL: `{active, likeCount}` |
+| `GET /v1/posts/{id}/comments` | any signed-in account: `{comments: [{id, author, body, createdAt}]}`, newest 100, oldest first |
+| `POST /v1/posts/{id}/comments` | PERSONAL: `{body}` (1-1000) -> `201` comment |
+| `GET /v1/partners/{id}/reviews` | any signed-in account: `{reviews: [{id, rating, body, createdAt, author, mine}]}`, newest 100 |
+| `PUT /v1/partners/{id}/reviews/mine` | PERSONAL: `{rating: 1-5, body?}` -> `{}`, replaces the traveler's review |
+| `GET /v1/posts/{id}/products/{imageId}` | any signed-in account: product picture (JPEG) |
+
+Wrong account type is `403 FORBIDDEN`.

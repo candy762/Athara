@@ -29,4 +29,22 @@ internal data class FeedPost(
     val rating: Float = 0f,
     
     val media: List<FeedMedia> = emptyList(),
+
+    val partnerId: String = "",
+    val ratingCount: Int = 0,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val cta: FeedCta? = null,
+    val offer: FeedOffer? = null,
+    val products: List<FeedProduct> = emptyList(),
 )
+
+internal data class FeedCta(val type: String, val label: String, val value: String, val color: String)
+
+internal data class FeedOffer(val title: String, val endDate: String)
+
+internal data class FeedProduct(val name: String, val price: Double?, val imageUrl: String?)
+
+internal data class FeedComment(val id: String, val author: String, val body: String, val createdAt: Long)
+
+internal data class FeedReview(val id: String, val author: String, val rating: Int, val body: String, val mine: Boolean)

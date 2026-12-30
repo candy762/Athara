@@ -228,7 +228,7 @@ async fn recent_posts(
 /// Public feed for the personal app: any signed-in account can read it.
 async fn feed(
     State(st): State<AppState>,
-    CurrentUser(_user): CurrentUser,
+    CurrentUser(user): CurrentUser,
     query: Params,
 ) -> Result<Json<Value>, ApiError> {
     let q = params(query);
@@ -236,9 +236,9 @@ async fn feed(
     let limit = int_param(&q, "limit", 20, 1, 50, &mut issues);
     let before = str_param(&q, "before", 64, &mut issues);
     issues.finish()?;
-    Ok(Json(
-        posts::feed(&st.pool, &st.settings, limit, before).await?,
-    ))
+    let mut out = posts::feed(&st.pool, &st.settings, limit, before).await?;
+    crate::engagement::decorate(&st.pool, &st.settings.public_base_url, &user.id, &mut out).await?;
+    Ok(Json(out))
 }
 
 /// A partner's logo, readable by any signed-in account (the feed header shows it). Only PARTNER accounts are served, and the

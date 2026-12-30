@@ -62,6 +62,7 @@ internal fun LazyListScope.socialFeedItems(
         PostCard(
             post = post,
             colors = colors,
+            state = state,
             onRequireAccount = onRequireAccount,
             onLike = { state.toggleLike(post, onRequireAccount) },
             onSave = { state.toggleSave(post, onRequireAccount) },

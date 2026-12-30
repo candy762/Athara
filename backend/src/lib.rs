@@ -3,6 +3,7 @@
 pub mod config;
 pub mod db;
 pub mod deps;
+pub mod engagement;
 pub mod errors;
 pub mod google;
 pub mod images;
@@ -74,6 +75,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(routes::me::router(max_photo_bytes))
         .merge(routes::partner::router(max_post_request_bytes))
         .merge(routes::showcase::router(max_photo_bytes))
+        .merge(routes::engagement::router())
         .merge(routes::sync::router())
         .merge(routes::wallet::router())
         .merge(routes::proximity::router())

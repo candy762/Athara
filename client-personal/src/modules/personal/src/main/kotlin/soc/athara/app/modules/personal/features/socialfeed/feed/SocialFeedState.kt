@@ -1,5 +1,7 @@
 package soc.athara.app.modules.personal.features.socialfeed.feed
 
+import soc.athara.app.modules.personal.features.socialfeed.model.FeedComment
+import soc.athara.app.modules.personal.features.socialfeed.model.FeedReview
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -100,6 +102,26 @@ internal class SocialFeedState internal constructor(
                 notice = e.message
             }
         }
+    }
+
+    suspend fun comments(postId: String) = repository.comments(postId)
+
+    suspend fun addComment(postId: String, body: String): FeedComment {
+        val comment = repository.addComment(postId, body)
+        update(postId) { it.copy(commentCount = formatCount((it.commentCount.toIntOrNull() ?: 0) + 1)) }
+        return comment
+    }
+
+    suspend fun reviews(partnerId: String) = repository.reviews(partnerId)
+
+    /** Sends the review, then refreshes the rating on every card of that partner. */
+    suspend fun putReview(partnerId: String, rating: Int, body: String): List<FeedReview> {
+        repository.putReview(partnerId, rating, body)
+        val all = repository.reviews(partnerId)
+        val average = if (all.isEmpty()) 0f else all.map { it.rating }.average().toFloat()
+        // The list holds at most 100, so beyond that the server's figures arrive with the next refresh.
+        if (all.size < 100) posts = posts.map { if (it.partnerId == partnerId) it.copy(rating = average, ratingCount = all.size) else it }
+        return all
     }
 
     private fun countOf(p: FeedPost) = p.likeCount.toIntOrNull() ?: 0

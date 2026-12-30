@@ -38,6 +38,16 @@
     <string name="socialfeed_special_offer">Special offer</string>
     <string name="socialfeed_limited_time">Limited-time promotion</string>
     <string name="socialfeed_view_menu_offers">View Menu &amp; Offers</string>
+    <string name="socialfeed_write_review">Write a review</string>
+    <string name="socialfeed_offer_ends">Ends %1$s</string>
+    <string name="socialfeed_cta_open">Open</string>
+    <string name="socialfeed_cta_no_app">No app can open this.</string>
+    <string name="socialfeed_no_comments">No comments yet.</string>
+    <string name="socialfeed_no_reviews">No reviews yet.</string>
+    <string name="socialfeed_add_comment">Add a comment</string>
+    <string name="socialfeed_review_hint">Tell others about your visit (optional)</string>
+    <string name="socialfeed_send">Send</string>
+    <string name="socialfeed_traveler">Traveler</string>
     <string name="socialfeed_more_options">More options</string>
     <string name="socialfeed_like">Like</string>
     <string name="socialfeed_comments">Comments</string>

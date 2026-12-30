@@ -2,13 +2,14 @@ name: CI
 
 # Android (client-personal + client-partner) and the Rust backend in one workflow.
 #
-#  - Android : every push, or run manually. Builds the client-partner debug APK.
+#  - Android : every push, or run manually. Tests and builds BOTH debug APKs (client-personal and client-partner),
+#              one matrix job each, so a failure in one does not stop the other.
 #  - Builds  : the Tokyo tile and the ARM64 backend bundle, on every push.
 #  - Backend : any push or pull request that touches backend/** or this file (as before).
 #              Needs the "changes" job because workflow-level path filters would also
 #              restrict the Android job.
 #
-# The two build jobs are independent: a backend failure does not stop the Android build.
+# The Android and backend jobs are independent: a backend failure does not stop the Android build.
 #
 # Manual run with "fix_format" ticked: runs cargo fmt on backend/ and commits the result
 # to the branch you ran it on. Nothing else runs. Push any commit afterwards (or re-run
@@ -63,7 +64,7 @@ jobs:
           git commit -am "style: cargo fmt"
           git push
 
-  # Decides whether the backend job and the client-personal check are needed (push / PR only).
+  # Decides whether the backend job is needed (push / PR only).
   changes:
     name: Detect backend changes
     if: ${{ github.event_name != 'workflow_dispatch' }}
@@ -73,7 +74,6 @@ jobs:
       pull-requests: read
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
-      personal: ${{ steps.filter.outputs.personal }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -82,9 +82,6 @@ jobs:
           filters: |
             backend:
               - 'backend/**'
-              - '.github/workflows/ci_full-build.yml'
-            personal:
-              - 'client-personal/**'
               - '.github/workflows/ci_full-build.yml'
 
   backend:
@@ -132,7 +129,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend
-      - run: cargo fmt --check
       - run: cargo check --all-targets
       # Style lints that fire on existing code (large ApiError, `&mut *tx`, Result<_, ()>) are allowed;
       # every other clippy warning still fails the build.
@@ -143,30 +139,34 @@ jobs:
           -A clippy::result_unit_err
           -A clippy::explicit_auto_deref
       - run: cargo test
+      # Last, so a formatting difference never hides compile or test errors.
+      - run: cargo fmt --check
+        if: ${{ !cancelled() }}
 
-  # One job = one log. The repo holds two independent Android builds
-  # (client-personal, client-partner). Each has its own settings.gradle.kts and its own
-  # gradlew + gradle/wrapper, so every Gradle step runs inside the client's folder.
-  #
-  # Order: test personal -> test partner -> build the client-partner APKs.
-  # Both test steps always run (so one log shows every failure); the APKs are only
-  # built if both passed. client-personal and the backend are checked and tested only.
+  # One job per client. Each client is its own Gradle build (own settings.gradle.kts), so every Gradle step runs
+  # inside its folder. The APK is built even when checks fail; the job still turns red.
   android:
-    name: Test both clients, build client-partner
-    needs: changes
-    # !cancelled(): "changes" is skipped on manual runs, which must not skip this job.
-    if: ${{ !cancelled() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.fix_format)) }}
+    name: Android (${{ matrix.client }})
+    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.fix_format) }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        client: [personal, partner]
 
     # A newer run on the same branch cancels the Android run still in progress.
     # Job-level on purpose: a workflow-level group would also cancel backend runs.
     concurrency:
-      group: android-${{ github.ref }}
+      group: android-${{ matrix.client }}-${{ github.ref }}
       cancel-in-progress: true
 
     permissions:
       contents: read
       actions: read
+
+    defaults:
+      run:
+        working-directory: client-${{ matrix.client }}
 
     steps:
       - name: Checkout Codebase
@@ -183,21 +183,10 @@ jobs:
         with:
           gradle-version: '9.4.1' # used only where there is no wrapper
 
-      # ---- Tests: both clients ----
-      # Skipped only when we know it did not change; manual runs always check it.
-      - name: Test client-personal
-        if: ${{ needs.changes.outputs.personal != 'false' }}
-        working-directory: client-personal
+      - name: Test
         run: |
           if [ -f gradlew ]; then bash gradlew check; else gradle check; fi
 
-      - name: Test client-partner
-        if: ${{ !cancelled() }}
-        working-directory: client-partner
-        run: |
-          if [ -f gradlew ]; then bash gradlew check; else gradle check; fi
-
-      # ---- Build: client-partner only (runs even if checks failed; the job still turns red) ----
       - name: Get commit message for artifact name
         if: ${{ !cancelled() }}
         id: vars
@@ -205,30 +194,27 @@ jobs:
           MSG="$(git log -1 --format=%s | sed 's/[^A-Za-z0-9._-]\+/-/g; s/^-//; s/-$//' | cut -c1-50)"
           echo "commit_msg=${MSG:-commit}" >> "$GITHUB_OUTPUT"
 
-      - name: Assemble Debug APK (client-partner)
+      - name: Assemble Debug APK
         if: ${{ !cancelled() }}
-        working-directory: client-partner
         run: |
           if [ -f gradlew ]; then bash gradlew assembleDebug; else gradle assembleDebug; fi
 
-      - name: Upload Debug APK (client-partner)
+      - name: Upload Debug APK
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: apkD-partner-${{ steps.vars.outputs.commit_msg }}
-          path: client-partner/src/app/application/build/outputs/apk/debug/*.apk
+          name: apkD-${{ matrix.client }}-${{ steps.vars.outputs.commit_msg }}
+          path: client-${{ matrix.client }}/src/app/application/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
       - name: Archive Reports & Logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: verification-reports-and-logs
+          name: reports-${{ matrix.client }}
           path: |
-            client-personal/**/build/reports/
-            client-personal/**/build/test-results/
-            client-partner/**/build/reports/
-            client-partner/**/build/test-results/
+            client-${{ matrix.client }}/**/build/reports/
+            client-${{ matrix.client }}/**/build/test-results/
           retention-days: 14
 
   tile:

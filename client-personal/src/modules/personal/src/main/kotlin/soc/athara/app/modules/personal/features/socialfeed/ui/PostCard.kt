@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,10 +41,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.luminance
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import soc.athara.app.modules.personal.features.socialfeed.model.FeedCta
+import soc.athara.app.modules.personal.features.socialfeed.model.FeedOffer
+import soc.athara.app.modules.personal.features.socialfeed.model.FeedProduct
+import soc.athara.app.modules.personal.features.socialfeed.feed.SocialFeedState
 import soc.athara.app.modules.personal.R
 import soc.athara.app.modules.personal.features.socialfeed.model.FeedPost
 
@@ -59,23 +69,8 @@ private val CardOutline = Color(0xFFDADFE0)
 private const val CardImageAspect = 4f / 3f
 
 /**
- * Hardcoded demo content for the business-style card sections. Not yet data-driven:
- * every post shows the same products, offer and review count until the backend supplies them.
- */
-private data class DemoProduct(val name: String, val tint: Color)
-
-private val DemoProducts = listOf(
-    DemoProduct("Caramel Latte", Color(0xFFD9A066)),
-    DemoProduct("Iced Matcha", Color(0xFF8DB887)),
-    DemoProduct("Americano", Color(0xFF6B4A3A)),
-    DemoProduct("Cappuccino", Color(0xFFB08968)),
-)
-private const val DemoProductTotal = 8
-private const val DemoOfferTitle = "20% OFF selected drinks"
-
-/**
  * Feed post card (business-style layout):
- * header (Save at far right) -> description -> hero image
+ * header (Save at far right) -> rating -> description -> hero image
  * -> featured products -> offer -> CTA -> optional source line
  * -> engagement bar (Like, Comment, Share, left to right).
  */
@@ -83,6 +78,7 @@ private const val DemoOfferTitle = "20% OFF selected drinks"
 internal fun PostCard(
     post: FeedPost,
     colors: FeedColors,
+    state: SocialFeedState,
     onRequireAccount: () -> Boolean,
     modifier: Modifier = Modifier,
     onReadMore: (FeedPost) -> Unit = {},
@@ -90,6 +86,9 @@ internal fun PostCard(
     onSave: () -> Unit = {},
 ) {
     val surface = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+
+    var showComments by remember(post.id) { mutableStateOf(false) }
+    var showReviews by remember(post.id) { mutableStateOf(false) }
 
     val shape = RoundedCornerShape(24.dp)
     Column(
@@ -100,6 +99,7 @@ internal fun PostCard(
             .clip(shape),
     ) {
         CardHeader(post, colors, onSave)
+        RatingLine(post, colors) { if (onRequireAccount()) showReviews = true }
 
         Text(
             text = post.caption,
@@ -118,30 +118,17 @@ internal fun PostCard(
             )
         }
 
-        Spacer(Modifier.height(20.dp))
-        FeaturedProducts(colors)
-
-        Spacer(Modifier.height(16.dp))
-        OfferBox(colors, surface)
-
-        Spacer(Modifier.height(16.dp))
-        Button(
-            onClick = { /* placeholder: menu & offers screen not built yet */ },
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = colors.textPrimary,
-                contentColor = MaterialTheme.colorScheme.background,
-            ),
-            modifier = Modifier
-                .padding(horizontal = 20.dp)
-                .fillMaxWidth()
-                .height(44.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.socialfeed_view_menu_offers),
-                style = MaterialTheme.typography.titleSmall,
-            )
+        if (post.products.isNotEmpty()) {
+            Spacer(Modifier.height(20.dp))
+            FeaturedProducts(post.products, colors)
         }
+
+        post.offer?.let {
+            Spacer(Modifier.height(16.dp))
+            OfferBox(it, colors, surface)
+        }
+
+        CtaButton(post, colors) { if (onRequireAccount()) showReviews = true }
 
         if (post.sourceLabel != null) SourceLine(post, colors, onReadMore)
 
@@ -151,9 +138,15 @@ internal fun PostCard(
             thickness = 1.dp,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
-        EngagementBar(post = post, colors = colors, requireAccount = onRequireAccount, onLike = onLike)
+        EngagementBar(
+            post = post, colors = colors, requireAccount = onRequireAccount, onLike = onLike,
+            onComment = { if (onRequireAccount()) showComments = true },
+        )
         Spacer(Modifier.height(4.dp))
     }
+
+    if (showComments) CommentsSheet(post, state) { showComments = false }
+    if (showReviews) ReviewsSheet(post, state) { showReviews = false }
 }
 
 /**
@@ -229,59 +222,81 @@ private fun PartnerLogo(logoUrl: String?, tint: Color) {
 }
 
 @Composable
-private fun FeaturedProducts(colors: FeedColors) {
+private fun RatingLine(post: FeedPost, colors: FeedColors, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(18.dp))
         Text(
-            text = stringResource(R.string.socialfeed_featured_products),
-            style = MaterialTheme.typography.titleLarge,
-            color = colors.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = stringResource(R.string.socialfeed_see_all, DemoProductTotal) + " →",
+            text = if (post.ratingCount > 0) {
+                String.format(Locale.US, "%.1f ", post.rating) + stringResource(R.string.socialfeed_reviews, post.ratingCount)
+            } else {
+                stringResource(R.string.socialfeed_write_review)
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary,
-            modifier = Modifier.clickable { /* placeholder */ },
+            modifier = Modifier.padding(start = 4.dp),
         )
     }
+}
+
+@Composable
+private fun FeaturedProducts(products: List<FeedProduct>, colors: FeedColors) {
+    Text(
+        text = stringResource(R.string.socialfeed_featured_products),
+        style = MaterialTheme.typography.titleLarge,
+        color = colors.textPrimary,
+        modifier = Modifier.padding(horizontal = 20.dp),
+    )
     Spacer(Modifier.height(12.dp))
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(DemoProducts, key = { it.name }) { product ->
-            Column(modifier = Modifier.width(64.dp).clickable { /* placeholder */ }) {
+        items(products) { product ->
+            Column(modifier = Modifier.width(72.dp)) {
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(72.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(product.tint.copy(alpha = 0.35f)),
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.LocalCafe,
-                        contentDescription = null,
-                        tint = product.tint,
-                        modifier = Modifier.size(30.dp),
+                    Icon(Icons.Outlined.Storefront, contentDescription = null, tint = colors.textSecondary)
+                    if (product.imageUrl != null) {
+                        AsyncImage(
+                            model = product.imageUrl,
+                            imageLoader = rememberFeedImageLoader(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+                if (product.name.isNotEmpty()) {
+                    Text(
+                        text = product.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textPrimary,
+                        maxLines = 2,
+                        modifier = Modifier.padding(top = 6.dp),
                     )
                 }
-                Text(
-                    text = product.name,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textPrimary,
-                    maxLines = 2,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+                product.price?.takeIf { it > 0 }?.let {
+                    Text(
+                        text = if (it % 1.0 == 0.0) "₱${it.toLong()}" else "₱" + String.format(Locale.US, "%.2f", it),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textSecondary,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun OfferBox(colors: FeedColors, surface: Color) {
+private fun OfferBox(offer: FeedOffer, colors: FeedColors, surface: Color) {
     Column(
         modifier = Modifier
             .padding(horizontal = 20.dp)
@@ -290,30 +305,83 @@ private fun OfferBox(colors: FeedColors, surface: Color) {
             .background(surface)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(R.string.socialfeed_special_offer),
+            style = MaterialTheme.typography.labelMedium,
+            color = Color(0xFF1B7F4B),
+        )
+        Text(text = offer.title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+        if (offer.endDate.isNotBlank()) {
             Text(
-                text = DemoOfferTitle,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(R.string.socialfeed_special_offer),
-                style = MaterialTheme.typography.labelMedium,
-                color = Color(0xFF1B7F4B),
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color(0xFF1B7F4B).copy(alpha = 0.15f))
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                text = stringResource(R.string.socialfeed_offer_ends, offer.endDate),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
+    }
+}
+
+/** The partner's call-to-action. In-app pages other than reviews do not exist in this app yet, so those show no button. */
+@Composable
+private fun CtaButton(post: FeedPost, colors: FeedColors, onReviews: () -> Unit) {
+    val cta = post.cta ?: return
+    if (cta.type == "app" && cta.value != "reviews") return
+    if (cta.type !in setOf("app", "map") && cta.value.isBlank()) return
+    val context = LocalContext.current
+    val fill = remember(cta.color) {
+        runCatching { Color(android.graphics.Color.parseColor(cta.color)) }.getOrNull()
+    } ?: colors.textPrimary
+
+    Spacer(Modifier.height(16.dp))
+    Button(
+        onClick = {
+            if (cta.type == "app") {
+                onReviews()
+            } else {
+                try {
+                    context.startActivity(ctaIntent(post, cta))
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(context, R.string.socialfeed_cta_no_app, Toast.LENGTH_SHORT).show()
+                }
+            }
+        },
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = fill,
+            contentColor = if (fill.luminance() > 0.5f) Color.Black else Color.White,
+        ),
+        modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(44.dp),
+    ) {
         Text(
-            text = stringResource(R.string.socialfeed_limited_time),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.textSecondary,
-            modifier = Modifier.padding(top = 4.dp),
+            text = cta.label.ifBlank { stringResource(R.string.socialfeed_cta_open) },
+            style = MaterialTheme.typography.titleSmall,
         )
     }
+}
+
+/** The value is typed by a partner: web links are forced to http(s), everything else gets a fixed scheme. */
+private fun ctaIntent(post: FeedPost, cta: FeedCta): Intent {
+    val value = cta.value.trim()
+    val uri = when (cta.type) {
+        "call" -> Uri.fromParts("tel", value, null)
+        "wa" -> Uri.parse("https://wa.me/" + value.filter { it.isDigit() })
+        "mail" -> Uri.fromParts("mailto", value, null)
+        "map" -> if (post.latitude != null && post.longitude != null) {
+            Uri.parse("geo:${post.latitude},${post.longitude}?q=${post.latitude},${post.longitude}")
+        } else {
+            Uri.parse("geo:0,0?q=" + Uri.encode(post.location))
+        }
+        else -> Uri.parse(
+            if (value.startsWith("http://", true) || value.startsWith("https://", true)) value else "https://$value",
+        )
+    }
+    val action = when (cta.type) {
+        "call" -> Intent.ACTION_DIAL
+        "mail" -> Intent.ACTION_SENDTO
+        else -> Intent.ACTION_VIEW
+    }
+    return Intent(action, uri)
 }
 
 /** Like, Comment, Share in sequence from left to right; counts sit next to their icons. */
@@ -323,6 +391,7 @@ private fun EngagementBar(
     colors: FeedColors,
     requireAccount: () -> Boolean,
     onLike: () -> Unit,
+    onComment: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -335,7 +404,7 @@ private fun EngagementBar(
         AnimatedCount(text = post.likeCount, color = colors.textSecondary)
 
         Spacer(modifier = Modifier.width(8.dp))
-        CommentButton(tint = colors.textSecondary, onClick = { requireAccount() })
+        CommentButton(tint = colors.textSecondary, onClick = onComment)
         AnimatedCount(text = post.commentCount, color = colors.textSecondary)
 
         Spacer(modifier = Modifier.width(8.dp))

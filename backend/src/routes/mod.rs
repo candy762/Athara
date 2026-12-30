@@ -1,6 +1,7 @@
 pub mod app_config;
 pub mod assets;
 pub mod auth;
+pub mod engagement;
 pub mod me;
 pub mod partner;
 pub mod proximity;
