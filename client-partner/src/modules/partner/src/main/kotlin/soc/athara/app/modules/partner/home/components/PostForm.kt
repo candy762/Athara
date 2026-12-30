@@ -237,7 +237,16 @@ internal fun PostForm(
     var type by remember {
         mutableStateOf(PostDetails.category(start?.categories?.firstOrNull()))
     }
-    val details = remember { mutableStateMapOf<String, String>().apply { putAll(PostDetails.upgrade(start?.details.orEmpty())) } }
+    val details = remember {
+        mutableStateMapOf<String, String>().apply {
+            putAll(
+                PostDetails.upgrade(
+                    type, start?.details.orEmpty(),
+                    context.getString(R.string.partner_field_price), context.getString(R.string.partner_block_options),
+                ),
+            )
+        }
+    }
     val allDetails: () -> Map<String, String> = { PostDetails.clean(type, details.toMap()) }
     var importing by remember { mutableIntStateOf(0) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -286,7 +295,7 @@ internal fun PostForm(
     }
     val imageOnly = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
 
-    val valid = type != null && (places.isNotEmpty() || !PostDetails.pinRequired(type, details)) && description.isNotBlank() && PostDetails.missing(type, details).isEmpty() && imagePath != null && importing == 0 &&
+    val valid = type != null && (places.isNotEmpty() || !PostDetails.pinRequired(type, details)) && description.isNotBlank() && imagePath != null && importing == 0 &&
         (!ctaOpen || cta.isValid)
 
     
@@ -421,7 +430,11 @@ internal fun PostForm(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     pair.forEach { c ->
-                                        CategoryCard(c, selected = c.key == type, onClick = { type = c.key }, Modifier.weight(1f).fillMaxHeight())
+                                        CategoryCard(c, selected = c.key == type, onClick = {
+                                            // A new category starts with all of its own sections.
+                                            if (type != c.key) details.remove(PostDetails.REMOVED)
+                                            type = c.key
+                                        }, Modifier.weight(1f).fillMaxHeight())
                                     }
                                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                                 }
@@ -456,33 +469,27 @@ internal fun PostForm(
                         }
 
                         ExpandRow(
-                            R.string.partner_section_details, PostDetails.missing(type, details).size.let { n -> if (n > 0) stringResource(R.string.pf_needed, n) else stringResource(R.string.partner_row_optional) },
+                            R.string.partner_section_details, stringResource(R.string.partner_row_optional),
                             open = openRow == "details", onToggle = { toggle("details") },
                         ) {
-                            PostDetails.Blocks(type, details) { key, value -> details[key] = value }
+                            DetailSections(type, details)
                         }
-
-                    FormSection(stringResource(when (type) {
-                        "FOOD_DRINKS" -> R.string.pf_showcase_food
-                        "ACCOMMODATIONS" -> R.string.pf_showcase_stay
-                        "ACTIVITIES" -> R.string.pf_showcase_activities
-                        "EVENTS" -> R.string.pf_showcase_events
-                        "PLACES" -> R.string.pf_showcase_places
-                        "LOCAL_PRODUCTS" -> R.string.pf_showcase_products
-                        "LOCAL_SERVICES" -> R.string.pf_showcase_services
-                        else -> R.string.partner_showcase_card_showcase
-                    }), stringResource(R.string.partner_showcase_card_optional)) {
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ExpandRow(
+                            R.string.partner_showcase_card_showcase, stringResource(R.string.partner_showcase_card_optional),
+                            open = openRow == "showcase", onToggle = { toggle("showcase") },
+                            gap = !ctaOpen,
                         ) {
-                            // Only this post's own Showcase list; tap a photo to open its card, "Add more" opens the whole list.
-                            rowItems.forEach { (path, cardId) ->
-                                ShowcaseThumb(path, onRemove = null, onClick = { pickerCardId = cardId; showShowcasePicker = true })
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                // Only this post's own Showcase list; tap a photo to open its card, "Add more" opens the whole list.
+                                rowItems.forEach { (path, cardId) ->
+                                    ShowcaseThumb(path, onRemove = null, onClick = { pickerCardId = cardId; showShowcasePicker = true })
+                                }
+                                AddMoreTile(R.string.partner_showcase_card_add_more, onClick = { pickerCardId = null; showShowcasePicker = true })
                             }
-                            AddMoreTile(R.string.partner_showcase_card_add_more, onClick = { pickerCardId = null; showShowcasePicker = true })
                         }
-                    }
 
                     ExpandRow(
                         R.string.partner_showcase_card_cta_title, value = null,
@@ -511,13 +518,7 @@ internal fun PostForm(
                             stringResource(R.string.partner_showcase_card_cta_desc), color = PartnerColors.textSecondary,
                             fontSize = 14.sp, modifier = Modifier.padding(bottom = 12.dp),
                         )
-                        // A button already filled in stays selectable; an unfit empty one moves to the first that fits.
-                        val fit = ctaDestinations(type, details)
-                        val shown = if (cta.dest !in fit && cta.value.isNotBlank()) fit + cta.dest else fit
-                        LaunchedEffect(shown) {
-                            if (cta.dest !in shown) cta.pick(shown.first(), context.getString(ctaSuggestions(type, shown.first()).first()))
-                        }
-                        CtaEditor(cta, type, shown)
+                        CtaEditor(cta)
                         Spacer(Modifier.height(16.dp))
                     }
                     }
@@ -627,20 +628,6 @@ private fun ExpandRow(label: Int, value: String?, open: Boolean, onToggle: () ->
 @Composable
 private fun Suggestion(name: String, onConfirm: () -> Unit) {
     TextButton(onClick = onConfirm) { Text(stringResource(R.string.partner_suggestion_use, name), color = formAccent(), fontSize = 14.sp) }
-}
-
-@Composable
-private fun FormSection(title: String?, tag: String?, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
-        if (title != null) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = PartnerColors.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                if (tag != null) Text(tag, color = PartnerColors.textSecondary, fontSize = 14.sp)
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-        content()
-    }
 }
 
 @Composable

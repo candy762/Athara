@@ -1,6 +1,5 @@
 package soc.athara.app.modules.partner.home.components
 
-import androidx.compose.foundation.layout.Spacer
 import soc.athara.app.shared.designsystem.AppPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,20 +78,19 @@ internal class CtaFormState(initial: ShowcaseCard?) {
 
 
 @Composable
-internal fun CtaEditor(s: CtaFormState, type: String?, destinations: List<CtaDest>) {
+internal fun CtaEditor(s: CtaFormState) {
     val context = LocalContext.current
     var iconsDialog by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CtaStep(1, R.string.partner_cta_step_where)
-        destinations.chunked(2).forEach { pair ->
+        CtaDest.entries.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { d ->
                     DestCard(d, selected = d == s.dest, modifier = Modifier.weight(1f)) {
-                        s.pick(d, context.getString(ctaSuggestions(type, d).first()))
+                        s.pick(d, context.getString(d.suggestions.first()))
                     }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
 
@@ -136,7 +134,7 @@ internal fun CtaEditor(s: CtaFormState, type: String?, destinations: List<CtaDes
             footer = "${s.label.length} / $CtaLabelMax", isError = s.label.isBlank() && s.labelEdited, neu = true,
         )
         CtaTextOptions(
-            ctaSuggestions(type, s.dest).map { res ->
+            s.dest.suggestions.map { res ->
                 val text = stringResource(res)
                 CtaOption(text, selected = s.label == text) { s.label = text; s.labelEdited = false }
             },
